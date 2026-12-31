@@ -9,15 +9,17 @@ import { INFO_LABEL } from '@/lib/analisa/label'
 import { ucapkan } from '@/lib/asisten/bicara'
 import { NAMA_BUAH } from '@/lib/catur/papan'
 import { NAMA_WARNA, nomorLangkah, persen, tanggalRapi } from '@/lib/format'
+import { JENIS, type Jenis } from '@/lib/rapor/jenis'
 import { useCadangan } from '@/stores/cadangan'
 import { useLatihan } from '@/stores/latihan'
 import { useMesin } from '@/stores/mesin'
 
+const props = defineProps<{ jenis: Jenis | null }>()
 const s = useLatihan()
 const mesin = useMesin()
 const cadangan = useCadangan()
-onMounted(() => s.muat())
-watch(() => cadangan.versiData, () => s.muat())
+onMounted(() => s.muat(props.jenis))
+watch([() => cadangan.versiData, () => props.jenis], () => s.muat(props.jenis))
 onBeforeUnmount(() => s.keluar())
 
 const terbaik = computed(() => s.variasi[0])
@@ -65,8 +67,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
     <p v-if="s.status === 'memuat'" class="redup">Mengumpulkan soal dari partaimu…</p>
     <template v-else>
       <p class="galat">Soal gagal dimuat. Muat ulang halaman ini, atau cek apakah penyimpanan situs diblokir.</p>
-      <button class="tombol" type="button" @click="s.muat()">Coba lagi</button>
+      <button class="tombol" type="button" @click="s.muat(jenis)">Coba lagi</button>
     </template>
+  </main>
+
+  <main v-else-if="!s.semua.length && s.jenis" class="pesan">
+    <h1>Tidak ada soal jenis ini</h1>
+    <p>Belum ada kesalahan "{{ JENIS[s.jenis].nama }}" di partai yang sudah dianalisa.</p>
+    <RouterLink to="/latihan" class="tombol utama">Latih semua soal</RouterLink>
   </main>
 
   <main v-else-if="!s.semua.length" class="pesan">
@@ -85,6 +93,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
     <div class="aksi">
       <button v-if="s.jumlah.ulang" class="tombol utama" type="button" @click="s.mulai()">Ulangi yang belum berhasil</button>
       <button class="tombol" type="button" @click="s.mulai(true)">Ulangi semua soal</button>
+      <RouterLink v-if="s.jenis" to="/latihan" class="tombol">Latih jenis lain juga</RouterLink>
       <RouterLink to="/" class="tombol">Pilih partai lain</RouterLink>
     </div>
   </main>
@@ -111,6 +120,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
       <p class="posisi angka">
         <strong>Soal {{ s.indeks + 1 }} dari {{ s.antrean.length }}</strong>
         <span class="redup">{{ s.jumlah.baru }} baru, {{ s.jumlah.ulang }} perlu diulang, {{ s.jumlah.berhasil }} berhasil</span>
+      </p>
+
+      <p v-if="s.jenis" class="saring">
+        <span>Khusus: <strong>{{ JENIS[s.jenis].nama }}</strong></span>
+        <RouterLink to="/latihan">Latih semua soal</RouterLink>
       </p>
 
       <template v-if="s.fase === 'hasil' && s.hasil">
@@ -202,6 +216,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
   gap: 0 1rem;
   padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--garis);
+}
+.saring {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
 }
 .petunjuk {
   justify-self: start;

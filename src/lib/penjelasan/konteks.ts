@@ -21,6 +21,9 @@ export interface Konteks {
   materiSesudah: number
   /** Materi yang hilang dibanding variasi terbaik. */
   rugiMateri: number
+  /** Panjang variasi sampai titik tenang yang dipakai menghitung materi. */
+  tenangSeharusnya: number
+  tenangSesudah: number
   /** Cara menyebut kedua pihak: "kamu"/"lawan", tergantung siapa yang melangkah. */
   pelaku: string
   musuh: string
@@ -68,8 +71,10 @@ export function buatKonteks(
   const seharusnya = pvKeLangkah(langkah.fenSebelum, s.pv, MAKS_PLY + 1)
   const hukuman = pvKeLangkah(langkah.fenSesudah, t.pv, MAKS_PLY)
   const awal = selisihMateri(langkah.fenSebelum, warna)
-  const materiSeharusnya = materiTenang(langkah.fenSebelum, seharusnya, warna) - awal
-  const materiSesudah = materiTenang(langkah.fenSesudah, hukuman, warna) - awal
+  const tenangBaik = titikTenang(seharusnya)
+  const tenangBuruk = titikTenang(hukuman)
+  const materiSeharusnya = materiDi(langkah.fenSebelum, seharusnya, tenangBaik, warna) - awal
+  const materiSesudah = materiDi(langkah.fenSesudah, hukuman, tenangBuruk, warna) - awal
   return {
     langkah,
     warna,
@@ -81,27 +86,31 @@ export function buatKonteks(
     materiSeharusnya,
     materiSesudah,
     rugiMateri: materiSeharusnya - materiSesudah,
+    tenangSeharusnya: tenangBaik,
+    tenangSesudah: tenangBuruk,
     pelaku: warna === kamu ? 'kamu' : 'lawanmu',
     musuh: warna === kamu ? 'lawan' : 'kamu',
   }
 }
 
 /**
- * Materi di titik tenang terakhir variasi: posisi yang tidak langsung disusul langkah makan.
- * Kalau variasinya habis tepat di langkah makan, makan balik yang masih mungkin ikut dihitung.
+ * Titik tenang terakhir variasi: jumlah langkah sampai posisi yang tidak langsung disusul langkah makan.
+ * 0 berarti semua langkahnya saling makan.
  */
-function materiTenang(fen: string, langkah: Move[], warna: Warna): number {
-  for (let i = Math.min(langkah.length, MAKS_PLY); i > 0; i--) {
-    const terakhir = langkah[i - 1]!
-    const berikut = langkah[i]
-    if (berikut?.captured) continue
-    const materi = selisihMateri(terakhir.after, warna)
-    if (berikut || !terakhir.captured) return materi
-    const balasan = untungTukar(new Chess(terakhir.after), terakhir.to)
-    return materi + (terakhir.color === warna ? -balasan : balasan)
-  }
-  // Semua langkahnya saling makan: pakai posisi awalnya.
-  return selisihMateri(fen, warna)
+function titikTenang(langkah: Move[]): number {
+  let i = Math.min(langkah.length, MAKS_PLY)
+  while (i > 0 && langkah[i]?.captured) i--
+  return i
+}
+
+/** Kalau variasinya habis tepat di langkah makan, makan balik yang masih mungkin ikut dihitung. */
+function materiDi(fen: string, langkah: Move[], i: number, warna: Warna): number {
+  if (i === 0) return selisihMateri(fen, warna)
+  const terakhir = langkah[i - 1]!
+  const materi = selisihMateri(terakhir.after, warna)
+  if (langkah[i] || !terakhir.captured) return materi
+  const balasan = untungTukar(new Chess(terakhir.after), terakhir.to)
+  return materi + (terakhir.color === warna ? -balasan : balasan)
 }
 
 /** Buah yang diserang satu buah di `petak` dan layak jadi sasaran garpu. */

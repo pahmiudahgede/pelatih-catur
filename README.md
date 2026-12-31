@@ -53,6 +53,12 @@ menyarankan langkah terkuat berikutnya. Partai aslinya tidak berubah, klik **Kem
 Menu **Latihan** mengubah Kesalahan dan Blunder dari partai yang sudah dianalisa menjadi soal di papan.
 Soal dicatat *berhasil* kalau ketemu di percobaan pertama tanpa petunjuk. Selain itu dicatat *perlu diulang*.
 
+### Rapor
+
+Menu **Rapor** merangkum semua partai yang sudah dianalisa (minimal 5, sebaiknya 20 ke atas): jenis kesalahan yang
+paling merugikan, fase permainan, waktu berpikir, tren akurasi, dan pembukaan. Tiap jenis kesalahan punya contoh
+dari partaimu dan tombol untuk langsung melatihnya.
+
 ### Membuka dari HP
 
 `npm run dev -- --host`, lalu buka alamat IP laptopmu dari HP. Lewat `http://192.168.x.x` browser tidak
@@ -64,9 +70,11 @@ mengizinkan multi-thread (syaratnya localhost atau HTTPS), jadi engine otomatis 
 src/lib/            logika murni, tanpa Vue, semuanya bisa diuji
   catur/            baca PGN, helper papan (tukar-menukar, pin)
   analisa/          Win%, akurasi, label, buku, pengorbanan, laporan
-  penjelasan/       aturan alasan kesalahan (aturan.ts), pola taktik (pola.ts), bahannya (konteks.ts)
+  penjelasan/       aturan alasan kesalahan (aturan.ts), pola taktik (pola.ts), alasan yang butuh beberapa
+                    langkah (lanjutan.ts), bahannya (konteks.ts)
   engine/           pembungkus Stockfish, pemilihan varian, analisa satu partai
   latihan/          kumpulan soal, urutannya, dan penilaian percobaan
+  rapor/            jenis kesalahan (jenis.ts), ringkasan per partai (ringkas.ts), kesimpulan (rapor.ts)
   asisten/          kalimat santai (kalimat.ts) dan kapan diucapkan (komentar.ts)
   sumber/           API chess.com
   simpan/           IndexedDB
@@ -113,9 +121,12 @@ langkah, sedangkan di sini dipakai rumus per langkah apa adanya.
 
 **Penjelasan.** Aturan kode, bukan AI. Sebuah alasan hanya muncul kalau terbukti di variasi engine dan
 sepadan dengan kerugiannya. Pola yang dikenali: buah tak terjaga, garpu, pin, serangan terbuka, tusuk sate,
-buah terjebak, penjaga disingkirkan, makan sambil mengancam, skak lalu makan, pion lolos promosi, dan mat
-(termasuk baris belakang). Di 38 partai amatir yang dipakai menguji, sekitar separuh blunder mendapat alasan.
-Sisanya kebanyakan soal posisi atau tempo, jadi yang tampil hanya langkah terbaik dan variasinya.
+buah terjebak, penjaga disingkirkan, makan sambil mengancam, skak lalu makan, pion lolos promosi, mat (termasuk
+baris belakang), raja dikejar skak, pion bebas dibiarkan lari, rugi setelah beberapa langkah, buah diusir, dan raja
+belum diamankan. Lima yang terakhir ada di `lanjutan.ts`, dan yang berupa akibat juga dibandingkan dengan variasi terbaik:
+kalau akibatnya tetap terjadi di sana, berarti bukan gara-gara langkah itu. Di 62 partai amatir yang dipakai menguji
+(24 di antaranya baru dibuka setelah aturannya jadi), 69% blunder dan 39% kesalahan mendapat alasan. Sisanya
+kebanyakan soal posisi, jadi yang tampil hanya langkah terbaik dan variasinya.
 
 **Asisten.** Bukan AI: kejadian di papan dikenali dengan aturan kode, lalu dipilihkan satu kalimat. Pilihannya
 tidak acak, jadi langkah yang sama selalu dikomentari sama. Peluang yang kamu lewatkan hanya disebut petunjuknya,
@@ -134,6 +145,16 @@ jadi aturan bisa diubah tanpa analisa ulang.
 percobaannya, dengan posisi sebagai kunci, jadi kesalahan yang sama di beberapa partai tetap satu soal.
 Langkah yang kehilangan paling banyak 5% Win% dianggap berhasil, karena sering ada lebih dari satu langkah bagus.
 
+**Rapor.** Tidak ada yang disimpan, semuanya dihitung ulang dari hasil analisa dan diingat selama aplikasi terbuka.
+- Kelemahan diurutkan dari total Win% yang hilang, bukan jumlah kejadiannya. Satu kesalahan masuk satu jenis saja,
+  sesuai alasan yang paling berat. Yang tanpa alasan terbukti disebutkan jumlahnya, tidak dipaksa masuk.
+- Fase dibandingkan dengan lawan di partai yang sama. Permainan tengah memang paling rumit untuk semua orang, jadi
+  angka mentahnya saja tidak menunjukkan kelemahan.
+- Waktu dinilai dari kesalahan per 100 langkah. "Mikir lama" tidak pernah disalahkan, karena posisi sulit memang
+  dipikirkan lebih lama.
+- Kata "lemah", "naik", atau "lebih sering" hanya muncul kalau bedanya lebih dari 1,64 kali simpangan baku.
+  Ambang jumlah datanya ada di `BATAS_DATA` (`rapor/rapor.ts`).
+
 **Versi database.** Struktur IndexedDB ada di `simpan/db.ts`. Kalau menambah store, naikkan versinya dan
 tambahkan blok `if (versiLama < N)`. Jangan mengubah blok lama.
 
@@ -141,9 +162,9 @@ tambahkan blok `if (versiLama < N)`. Jangan mengubah blok lama.
 
 - **Label Rumit (!?)**: tambah di `LABEL` (`tipe.ts`), `INFO_LABEL` dan `tentukanLabel` (`analisa/label.ts`),
   warnanya di `dasar.css`, gambarnya di `lib/ikon.ts`, dan kalimatnya di `asisten/kalimat.ts`.
-- **Pola penjelasan baru**: tambah satu detektor di `POLA` (`penjelasan/pola.ts`), lalu daftarkan di `ATURAN`.
+- **Pola penjelasan baru**: tambah satu detektor di `POLA` (`penjelasan/pola.ts`), daftarkan di `ATURAN`, lalu pilih
+  jenisnya di `DARI_ATURAN` (`rapor/jenis.ts`). Test akan gagal kalau ada yang belum terdaftar.
 - **Ulangan berkala**: ganti `susunAntrean` (`latihan/soal.ts`). Waktu tiap percobaan sudah dicatat.
-- **Rapor banyak partai**: baca semua isi store `analisa` di IndexedDB, lalu panggil `susunLaporan`.
 - **Pelatih AI**: `buatKonteks` (`penjelasan/konteks.ts`) sudah merangkum fakta tiap kesalahan.
 
 ## Lisensi komponen

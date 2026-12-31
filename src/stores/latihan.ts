@@ -7,9 +7,13 @@ import { VERSI_ANALISA } from '@/lib/engine/analisaPartai'
 import { Dibatalkan } from '@/lib/engine/mesin'
 import { langkahPengganti, nilaiPercobaan, type HasilCoba } from '@/lib/latihan/nilai'
 import { gabungSoal, soalDariPartai, statusSoal, susunAntrean, type Soal } from '@/lib/latihan/soal'
+import { jelaskan } from '@/lib/penjelasan'
+import { jenisDari, type Jenis } from '@/lib/rapor/jenis'
 import { catatLatihan, daftarPartai, semuaAnalisa, semuaCatatanLatihan, type CatatanLatihan } from '@/lib/simpan/db'
 import type { Langkah } from '@/lib/tipe'
 import { useMesin } from './mesin'
+
+const jenisSoal = (s: Soal) => jenisDari(jelaskan(s.asli, s.sebelum, s.sesudahAsli, s.asli.warna))
 
 export const useLatihan = defineStore('latihan', () => {
   const mesin = useMesin()
@@ -43,8 +47,11 @@ export const useLatihan = defineStore('latihan', () => {
 
   let muatan = 0
   let lepasMesin: (() => void) | null = null
-  async function muat() {
+  /** Kalau diisi, hanya soal dengan jenis kesalahan ini yang dilatih (dibuka dari Rapor). */
+  const jenis = ref<Jenis | null>(null)
+  async function muat(pilihan: Jenis | null = null) {
     const ini = ++muatan
+    jenis.value = pilihan
     lepasMesin ??= mesin.pakai()
     status.value = 'memuat'
     try {
@@ -57,7 +64,10 @@ export const useLatihan = defineStore('latihan', () => {
       const terkumpul: Soal[] = []
       for (const [i, p] of partai.entries()) {
         const a = perPartai.get(p.id)
-        if (a) terkumpul.push(...soalDariPartai(bacaPgn(p.pgn), a, p.aku))
+        if (a) {
+          const soalnya = soalDariPartai(bacaPgn(p.pgn), a, p.aku)
+          terkumpul.push(...(pilihan ? soalnya.filter((s) => jenisSoal(s) === pilihan) : soalnya))
+        }
         // Beri jeda supaya halaman tidak macet kalau partainya banyak.
         if (i % 5 === 4) await new Promise((r) => setTimeout(r))
         if (ini !== muatan) return
@@ -160,7 +170,7 @@ export const useLatihan = defineStore('latihan', () => {
   }
 
   return {
-    status, semua, antrean, indeks, soal, variasi, jumlah,
+    status, jenis, semua, antrean, indeks, soal, variasi, jumlah,
     fase, dimainkan, hasil, petunjuk, jawabanDibuka, galat, tercatat, langkahVariasi,
     muat, mulai, mainkan, cobaLagi, mintaPetunjuk, lihatJawaban, lanjut, geserVariasi, keluar,
   }

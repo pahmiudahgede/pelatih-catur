@@ -13,12 +13,13 @@ window.addEventListener('database-terhalang', () => (terhalang.value = true))
 
 <template>
   <header class="kepala">
-    <RouterLink to="/" class="merek">
+    <RouterLink to="/" class="merek" aria-label="Pelatih Catur">
       <img src="/ikon.svg" alt="" width="28" height="28" />
-      Pelatih Catur
+      <span>Pelatih Catur</span>
     </RouterLink>
     <nav>
       <RouterLink to="/latihan" class="tombol polos">Latihan</RouterLink>
+      <RouterLink to="/rapor" class="tombol polos">Rapor</RouterLink>
       <button
         class="tombol polos suara"
         type="button"
@@ -69,6 +70,11 @@ window.addEventListener('database-terhalang', () => (terhalang.value = true))
 nav {
   display: flex;
   align-items: center;
+}
+@media (max-width: 460px) {
+  .merek span {
+    display: none;
+  }
 }
 .suara svg {
   width: 24px;

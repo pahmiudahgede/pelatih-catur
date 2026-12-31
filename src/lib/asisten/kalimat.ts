@@ -260,6 +260,31 @@ export const KALIMAT = {
     'Triknya skak dulu: {langkah}, baru {lanjut} makan {buah} di {petak}.',
   ],
 
+  'raja-dikejar': [
+    '{Raja} di {petak} bakal dikejar-kejar: {urutan}. Selama itu kamu cuma bisa ngurusin raja.',
+    '{Si} punya skak beruntun ({urutan}), jadi {raja} di {petak} nggak sempat napas.',
+  ],
+  'raja-dikejar-lawan': [
+    '{Raja} di {petak} sekarang bisa kamu kejar: {urutan}.',
+    'Skak beruntun siap nih ({urutan}), {raja} di {petak} nggak bakal tenang.',
+  ],
+  'pion-bebas-lari': [
+    '{Buah} di {petak} nggak ada pion yang ngehadang, jadi bisa lari terus: {urutan}. Makin deket promosi, makin repot.',
+    'Awas {buah} di {petak}. Jalannya kosong dari pion, dan habis ini dia tinggal maju ({urutan}).',
+  ],
+  'rugi-bertahap': [
+    'Ruginya nggak langsung kelihatan. Coba ikutin: {urutan}. Ujungnya {pelaku} kehilangan {hilang}.',
+    'Ini butuh ngitung beberapa langkah ke depan: {urutan}, dan {hilang} melayang.',
+  ],
+  'rugi-bertahap-tukar': [
+    'Ruginya nggak langsung kelihatan. Coba ikutin: {urutan}. Ujungnya {pelaku} kehilangan {hilang}, gantinya cuma {ganti}.',
+    'Ini butuh ngitung beberapa langkah ke depan: {urutan}. Hasilnya {hilang} ditukar {ganti}, dan itu nggak sepadan.',
+  ],
+  'buah-diusir': [
+    '{Langkah} langsung ngusir {buah} di {petak}. {Buah} harus pindah lagi, sementara {si} makin enak posisinya.',
+    'Habis ini {si} main {langkah} sambil nyerang {buah} di {petak}. {Pelaku} jadi buang satu langkah buat nyelametin.',
+  ],
+
   // ---------- Kenapa buahnya jadi bisa dimakan ----------
   'sebab-penjaga-pergi': [
     'Padahal tadi masih dijaga {penjaga} yang barusan pindah dari {dari}.',
@@ -318,6 +343,23 @@ export const KALIMAT = {
     'Petunjuk: skak dulu, baru {buah} bisa diambil.',
   ],
 
+  'raja-dikejar-terlewat': [
+    '{Raja} sebenernya bisa dikejar pakai skak beruntun, lho.',
+    'Coba lirik {raja}. Ada skak yang bisa disambung skak lagi.',
+  ],
+  'untung-bertahap-terlewat': [
+    'Ada urutan langkah yang ujungnya dapet {hasil}. Petunjuk: awalnya {awal}.',
+    'Kalau dihitung beberapa langkah, di sini bisa dapet {hasil}. Mulainya dari {awal}.',
+  ],
+  'pion-bebas-lari-terlewat': [
+    'Ada {buah} yang jalannya kosong dari pion. Waktunya digas.',
+    'Petunjuk: {buah} yang bebas itu aset. Jangan dibiarin diem.',
+  ],
+  'rokade-terlewat': [
+    '{Raja} masih di tengah, tuh. Amanin dulu sebelum mikirin yang lain.',
+    'Sebelum nyerang atau makan, {raja} mending diumpetin dulu.',
+  ],
+
   // ---------- Waktu ----------
   'waktu-terburu': [
     'Kamu cuma mikir {lama}, padahal waktumu masih {jam}. Santai dulu, yuk.',
@@ -330,6 +372,27 @@ export const KALIMAT = {
   'waktu-lama': [
     'Kamu udah mikir {lama} di sini. Berarti posisinya emang bikin pusing.',
     'Sampai mikir {lama}, ya. Posisi kayak gini emang nggak gampang.',
+  ],
+
+  // ---------- Rapor ----------
+  'rapor-lemah': [
+    'Yang paling sering bikin kamu rugi: {nama}. Udah kejadian {jumlah} kali di {partai} partai.',
+    'Kalau mau cepat naik, beresin ini dulu: {nama}. Muncul {jumlah} kali di {partai} partai.',
+  ],
+  'rapor-rata': [
+    'Belum ada satu kesalahan yang paling nonjol. Kesalahanmu masih nyebar.',
+  ],
+  'rapor-awal': [
+    'Baru {partai} partai nih, jadi anggap ini gambaran awal dulu ya.',
+    'Datanya baru {partai} partai. Makin banyak yang dianalisa, makin bisa dipercaya.',
+  ],
+  'rapor-fase-kuat': [
+    'Kabar baiknya, {fase} kamu lebih rapi dari lawan-lawanmu.',
+    'Yang patut dibanggain: di {fase} kamu mainnya lebih bersih dari lawan.',
+  ],
+  'rapor-naik': ['Akurasimu juga lagi naik. Mantap, terusin!', 'Dan akurasimu makin ke sini makin naik, keren.'],
+  'rapor-kurang': [
+    'Aku butuh lihat minimal {perlu} partai dulu biar nggak asal nyimpulin. Sekarang baru ada {ada}.',
   ],
 
   // ---------- Latihan dan mode coba ----------

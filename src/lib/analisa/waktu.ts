@@ -1,4 +1,4 @@
-import type { Partai, Warna } from '../tipe'
+import type { Langkah, Partai, Warna } from '../tipe'
 import type { HasilLangkah, Laporan } from './laporan'
 import { LABEL_BURUK } from './label'
 
@@ -55,10 +55,10 @@ export function ringkasWaktu(partai: Partai, laporan: Laporan, warna: Warna): Ri
   }
 }
 
-/** Apakah waktu mungkin berperan di langkah buruk ini. null = tidak ada yang menonjol. */
-export function sebabWaktu(h: HasilLangkah, waktuAwal: number, biasa: number): SebabWaktu | null {
-  const { pikir, sisa } = h.langkah
-  if (pikir === undefined || sisa === undefined || !LABEL_BURUK.includes(h.label)) return null
+/** Tempo satu langkah dibanding kebiasaanmu, tanpa melihat langkahnya bagus atau tidak. null = biasa saja. */
+export function tempoLangkah(l: Langkah, waktuAwal: number, biasa: number): SebabWaktu | null {
+  const { pikir, sisa } = l
+  if (pikir === undefined || sisa === undefined) return null
   const a = AMBANG_WAKTU
   // Yang dilihat adalah waktu yang tersedia saat mulai berpikir, bukan setelahnya.
   const tersedia = sisa + pikir
@@ -67,4 +67,9 @@ export function sebabWaktu(h: HasilLangkah, waktuAwal: number, biasa: number): S
     return 'terburu'
   }
   return pikir >= a.lamaDetik && pikir >= biasa * a.lamaRasio ? 'lama' : null
+}
+
+/** Apakah waktu mungkin berperan di langkah buruk ini. null = tidak ada yang menonjol. */
+export function sebabWaktu(h: HasilLangkah, waktuAwal: number, biasa: number): SebabWaktu | null {
+  return LABEL_BURUK.includes(h.label) ? tempoLangkah(h.langkah, waktuAwal, biasa) : null
 }

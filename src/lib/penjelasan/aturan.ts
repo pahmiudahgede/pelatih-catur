@@ -11,6 +11,7 @@ import {
 } from '../catur/papan'
 import { besar, daftar, matUntuk, milik, punya, untung } from './bantu'
 import { sasaranGarpu, type AturanPenjelasan, type Konteks } from './konteks'
+import { AKIBAT_LANJUTAN, TERLEWAT_LANJUTAN } from './lanjutan'
 import { akibatDari, matBarisBelakang, POLA, terlewatDari } from './pola'
 
 /** Buah pihak yang melangkah ("kudamu"/"kuda lawan"), dan buah lawannya untuk peluang terlewat. */
@@ -428,10 +429,12 @@ export const ATURAN: AturanPenjelasan[] = [
   akibatDari(POLA.penjagaDisingkirkan),
   pinLawan,
   ...[POLA.promosi, POLA.skakLaluMakan].map(akibatDari),
+  ...AKIBAT_LANJUTAN,
   garpuTerlewat,
   ...[POLA.terbuka, POLA.tusukSate, POLA.terjebak, POLA.makanSambilMengancam].map(terlewatDari),
   makanTerlewat,
   terlewatDari(POLA.penjagaDisingkirkan),
   pinTerlewat,
   ...[POLA.promosi, POLA.skakLaluMakan].map(terlewatDari),
+  ...TERLEWAT_LANJUTAN,
 ]

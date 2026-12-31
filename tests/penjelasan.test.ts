@@ -260,7 +260,8 @@ describe('penjelasan', () => {
       sebelum: [cp(-470), 'Bf4+ Bxf4 Nxh7 Rh1 g5 Be3 Nf5'],
       sesudah: [cp(480), 'Qxg7 Bf4+ Bxf4 Nxe4+ Bxe4 Qb5'],
     })
-    expect(id(p)).toEqual(['skak-lalu-makan-terlewat'])
+    expect(id(p)).not.toContain('buah-tak-terjaga')
+    expect(p.find((x) => x.id === 'rugi-bertahap')!.teks).toContain('kamu kehilangan gajah dan pion tanpa ganti')
   })
 
   it('tidak mengarang: kesalahan posisional tanpa taktik', () => {
@@ -271,5 +272,101 @@ describe('penjelasan', () => {
       sesudah: [cp(-60), 'e5 e4 Nf6 Nc3'],
     })
     expect(p).toEqual([])
+  })
+})
+
+describe('alasan yang butuh beberapa langkah', () => {
+  // Raja h8 pindah ke g8, padahal Qg5+ menukar menteri.
+  const kejar = {
+    fen: 'r2q1r1k/pppb2p1/3p2Qp/4P3/8/3B4/PPP2bPP/2KRR3 b - - 1 17',
+    main: 'Kg8',
+    sebelum: [cp(-490), 'Qg5+ Qxg5 hxg5 Re2 Bg4 Re4 Bxd1 Kxd1'] as [Skor, string],
+    sesudah: [cp(400), 'Qh7+ Kf7 Bc4+ Be6 Bxe6+ Kxe6 Qg6+ Kd7 e6+ Kc6'] as [Skor, string],
+  }
+  it('raja dikejar, dari kedua sudut pandang', () => {
+    const p = uji(kejar)[0]!
+    expect(p.id).toBe('raja-dikejar')
+    expect(p.teks).toContain('Rajamu di g8')
+    // Bxe6+ langsung dimakan balik, jadi tidak ikut dihitung.
+    expect(p.teks).toContain('(Qh7+ dan Bc4+)')
+    expect(uji({ ...kejar, kamu: 'w' })[0]!.teks).toContain('Kamu punya skak beruntun')
+  })
+  it('skak di permainan akhir bukan serangan ke raja', () => {
+    const p = uji({
+      fen: '8/8/6r1/1PP5/1K6/8/5k2/8 b - - 0 52',
+      main: 'Ke3',
+      sebelum: [cp(10), 'Rg4+ Kc3 Rg5 Kd4 Rg4+ Kd5 Rb4'],
+      sesudah: [cp(270), 'b6 Rg1 c6 Rb1+ Kc5 Rc1+'],
+    })
+    expect(id(p)).not.toContain('raja-dikejar-terlewat')
+  })
+  it('serangan ke raja terlewat, tanpa membocorkan langkahnya', () => {
+    const p = uji({
+      fen: 'r2q1rk1/pppb2p1/3p2Qp/4P3/8/3B4/PPP2bPP/2KRR3 w - - 2 18',
+      main: 'e6',
+      sebelum: [cp(400), 'Qh7+ Kf7 Bc4+ Be6 Bxe6+ Kxe6 Qg6+ Kd7'],
+      sesudah: [cp(-80), 'Qg5+ Qxg5 hxg5 exd7 Bxe1 Rxe1'],
+    }).find((x) => x.id === 'raja-dikejar-terlewat')!
+    expect(p.teks).not.toContain('Qh7')
+    expect(p.rincian).toContain('Qh7+')
+  })
+  it('pion bebas dibiarkan lari', () => {
+    const p = uji({
+      fen: '8/5pkp/6p1/3b4/1P6/2r3P1/4BP1P/4RK2 b - - 4 37',
+      main: 'Bc4',
+      sebelum: [cp(30), 'Rb3 b5 Be6 Rd1 Rb2 Ke1 Kf6 Bf1'],
+      sesudah: [cp(410), 'Bxc4 Rxc4 Rb1 Kf6 b5 Rc7 b6 Rb7'],
+    })
+    expect(p[0]!.id).toBe('pion-bebas-lari')
+    expect(p[0]!.teks).toContain('Pion lawan di b4')
+  })
+  it('rugi beberapa langkah kemudian, dihitung bersih', () => {
+    const p = uji({
+      fen: 'r4rk1/1p1b1pp1/p1p1qn1p/8/4P3/P1BR1B2/1PP1QPP1/3R3K b - - 4 19',
+      main: 'Rad8',
+      sebelum: [cp(310), 'Bc8 Qe3 Ng4 Qc5'],
+      sesudah: [cp(570), 'Rd6 Nd5 Rxe6 Nxc3 bxc3 Bxe6 Kh2 b5'],
+    })
+    expect(p[0]!.id).toBe('rugi-bertahap')
+    // Kuda ditukar gajah dianggap setara, jadi tidak disebut.
+    expect(p[0]!.teks).toContain('kamu kehilangan menteri, sedangkan gantinya cuma benteng')
+  })
+  it('tidak bilang rugi kalau buah terakhir masih bisa dimakan balik', () => {
+    const p = uji({
+      fen: '6r1/8/1k1n4/2R5/p1PP1PP1/1p3K2/1P1B4/8 b - - 0 41',
+      main: 'Rc8',
+      sebelum: [cp(-90), 'a3 Bc3 a2 Ra5 Nxc4 Ra4 Re8 Rb4+'],
+      sesudah: [cp(680), 'Rxc8 a3 Rb8+ Nb7 Bc3 a2 Ra8 Nd6'],
+    })
+    expect(id(p)).not.toContain('rugi-bertahap')
+  })
+  it('urutan yang untung terlewat: petunjuknya cuma jenis langkah pertama', () => {
+    const p = uji({
+      fen: '8/7p/P1b5/2B5/3R1P2/4k3/7r/4K3 w - - 0 45',
+      main: 'Kd1',
+      sebelum: [cp(640), 'Rd2+ Kxf4 Bd6+ Ke3 Bxh2 h5 Rd6 Ba8 Re6+'],
+      sesudah: [cp(10), 'Rh5 f5 Rxf5 Bb6 Rf1+ Kc2 Be4+ Kc3'],
+    }).find((x) => x.id === 'untung-bertahap-terlewat')!
+    expect(p.teks).toContain('memenangkan benteng dengan ganti pion. Awalnya sebuah skak')
+    expect(p.rincian).toContain('Rd2+ Kxf4 Bd6+ Ke3 Bxh2')
+  })
+  it('buah diusir pion, hanya untuk penurunan yang kecil', () => {
+    const o = {
+      fen: 'rnbq1rk1/p2pppbp/1p3np1/2pP4/2P1P3/2NB1N2/PP3PPP/R1BQK2R b KQ - 4 7',
+      main: 'e6',
+      sebelum: [cp(100), 'd6 h3 a6 a4 e6 O-O'] as [Skor, string],
+      sesudah: [cp(240), 'e5 Ng4 Bg5 f6 Bh4 exd5'] as [Skor, string],
+    }
+    expect(uji(o)[0]!.id).toBe('buah-diusir')
+    expect(uji({ ...o, sesudah: [cp(500), o.sesudah[1]] })).toEqual([])
+  })
+  it('raja belum diamankan', () => {
+    const p = uji({
+      fen: '2r1kb1r/pp1npppp/3p1n2/q2P4/4P3/2N2N2/PP1B1PPP/R2QK2R w KQk - 2 11',
+      main: 'Qc2',
+      sebelum: [cp(110), 'O-O g6 Rc1 Bg7 Nb5 Qd8'],
+      sesudah: [cp(-10), 'Qa6 Bg5 h6 Bxf6 Nxf6 Rc1'],
+    })
+    expect(id(p)).toEqual(['rokade-terlewat'])
   })
 })
