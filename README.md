@@ -31,6 +31,11 @@ Di daftar chess.com, centang partainya lalu klik **Analisa**. Antreannya berjala
 halaman lain tetap bisa dipakai asal tabnya tidak ditutup. Tiap partai disimpan begitu selesai. Partai yang
 belum sempat dikerjakan bisa dilanjutkan dengan tombol **Analisa … yang belum** di beranda.
 
+### Mencoba langkah sendiri
+
+Gerakkan buah di posisi mana pun di halaman partai, untuk kedua warna. Engine menilai tiap langkahmu dan
+menyarankan langkah terkuat berikutnya. Partai aslinya tidak berubah, klik **Kembali ke partai** untuk pulang.
+
 ### Latihan
 
 Menu **Latihan** mengubah Kesalahan dan Blunder dari partai yang sudah dianalisa menjadi soal di papan.
@@ -47,7 +52,7 @@ mengizinkan multi-thread (syaratnya localhost atau HTTPS), jadi engine otomatis 
 src/lib/            logika murni, tanpa Vue, semuanya bisa diuji
   catur/            baca PGN, helper papan (tukar-menukar, pin)
   analisa/          Win%, akurasi, label, buku, pengorbanan, laporan
-  penjelasan/       aturan alasan kesalahan (aturan.ts) dan bahannya (konteks.ts)
+  penjelasan/       aturan alasan kesalahan (aturan.ts), pola taktik (pola.ts), bahannya (konteks.ts)
   engine/           pembungkus Stockfish, pemilihan varian, analisa satu partai
   latihan/          kumpulan soal, urutannya, dan penilaian percobaan
   sumber/           API chess.com
@@ -94,9 +99,14 @@ langkah, sedangkan di sini dipakai rumus per langkah apa adanya.
   kedua belum menang telak.
 
 **Penjelasan.** Aturan kode, bukan AI. Sebuah alasan hanya muncul kalau terbukti di variasi engine dan
-sepadan dengan kerugiannya. Akibatnya, banyak kesalahan memang tidak diberi alasan: di 38 partai amatir
-yang dipakai menguji, kurang dari separuh blunder cocok dengan satu pola. Sisanya hanya menampilkan
-langkah terbaik dan variasinya.
+sepadan dengan kerugiannya. Pola yang dikenali: buah tak terjaga, garpu, pin, serangan terbuka, tusuk sate,
+buah terjebak, penjaga disingkirkan, makan sambil mengancam, skak lalu makan, pion lolos promosi, dan mat
+(termasuk baris belakang). Di 38 partai amatir yang dipakai menguji, sekitar separuh blunder mendapat alasan.
+Sisanya kebanyakan soal posisi atau tempo, jadi yang tampil hanya langkah terbaik dan variasinya.
+
+**Waktu berpikir.** Dihitung dari catatan jam `[%clk]` di PGN, jadi partai lama ikut terisi tanpa analisa
+ulang. Partai harian dan PGN tanpa jam dilewati. *Terburu-buru* dan *kepepet* dibandingkan dengan tempo
+biasamu di partai itu, bukan angka tetap. Ambangnya ada di `AMBANG_WAKTU` (`analisa/waktu.ts`).
 
 **Data.** Yang disimpan adalah hasil mentah engine. Label dan alasan dihitung ulang saat partai dibuka,
 jadi aturan bisa diubah tanpa analisa ulang.
@@ -112,7 +122,7 @@ tambahkan blok `if (versiLama < N)`. Jangan mengubah blok lama.
 
 - **Label Rumit (!?)**: tambah di `LABEL` (`tipe.ts`), `INFO_LABEL` dan `tentukanLabel` (`analisa/label.ts`),
   serta warnanya di `dasar.css` dan `IkonLabel.vue`.
-- **Pola penjelasan baru**: tambah satu objek di `ATURAN` (`penjelasan/aturan.ts`).
+- **Pola penjelasan baru**: tambah satu detektor di `POLA` (`penjelasan/pola.ts`), lalu daftarkan di `ATURAN`.
 - **Ulangan berkala**: ganti `susunAntrean` (`latihan/soal.ts`). Waktu tiap percobaan sudah dicatat.
 - **Rapor banyak partai**: baca semua isi store `analisa` di IndexedDB, lalu panggil `susunLaporan`.
 - **Pelatih AI**: `buatKonteks` (`penjelasan/konteks.ts`) sudah merangkum fakta tiap kesalahan.

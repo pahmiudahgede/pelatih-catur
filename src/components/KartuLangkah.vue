@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import BarisVariasi from './BarisVariasi.vue'
+import CatatanWaktu from './CatatanWaktu.vue'
 import IkonLabel from './IkonLabel.vue'
 import { INFO_LABEL, LABEL_BURUK } from '@/lib/analisa/label'
 import { NAMA_BUAH } from '@/lib/catur/papan'
-import { nomorLangkah, persen } from '@/lib/format'
+import { jamRapi, lamaRapi, nomorLangkah, persen } from '@/lib/format'
 import { usePartai } from '@/stores/partai'
 
 const s = usePartai()
@@ -13,6 +14,7 @@ const buruk = computed(() => !!h.value && LABEL_BURUK.includes(h.value.label))
 const milikku = computed(() => !!h.value && s.burukUntukku(h.value))
 /** Jawaban untuk kesalahanmu sendiri disembunyikan dulu, supaya sempat mencari. */
 const terbuka = computed(() => !milikku.value || s.jawabanDibuka.has(s.ply))
+const sebab = computed(() => (h.value ? s.sebabWaktuUntuk(h.value) : null))
 const penjelasan = computed(() => (h.value ? s.penjelasanUntuk(h.value) : []))
 const variasi = computed(() => (buruk.value && terbuka.value ? s.variasiTerbaik(s.ply) : []))
 </script>
@@ -22,7 +24,7 @@ const variasi = computed(() => (buruk.value && terbuka.value ? s.variasiTerbaik(
     <template v-if="!h">
       <h2>Posisi awal</h2>
       <p v-if="s.laporan?.pembukaan?.nama">Pembukaan: <strong>{{ s.laporan.pembukaan.nama }}</strong> ({{ s.laporan.pembukaan.eco }})</p>
-      <p class="redup">Pakai tombol di bawah papan atau panah kiri dan kanan di keyboard untuk menyusuri partai.</p>
+      <p class="redup">Pakai tombol di bawah papan atau panah kiri dan kanan di keyboard untuk menyusuri partai. Kamu juga bisa menggerakkan buah untuk mencoba langkah sendiri.</p>
     </template>
 
     <template v-else>
@@ -40,6 +42,11 @@ const variasi = computed(() => (buruk.value && terbuka.value ? s.variasiTerbaik(
         {{ h.pengorbanan.petak }}, dan posisinya tetap baik.
       </p>
       <p v-else>{{ INFO_LABEL[h.label].arti }}.</p>
+
+      <p v-if="h.langkah.pikir !== undefined && h.langkah.sisa !== undefined && !sebab" class="redup angka">
+        Berpikir {{ lamaRapi(h.langkah.pikir) }}, sisa waktu {{ jamRapi(h.langkah.sisa) }}.
+      </p>
+      <CatatanWaktu v-if="sebab" :langkah="h.langkah" :sebab="sebab" />
 
       <template v-if="buruk">
         <p v-for="p in penjelasan" :key="p.id">

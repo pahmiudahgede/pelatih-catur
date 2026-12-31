@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import type { Langkah, Partai } from '../tipe'
+import { bacaKontrol, pasangWaktu } from './jam'
 
 export class GalatPgn extends Error {}
 
@@ -84,6 +85,10 @@ export function bacaPgn(pgn: string): Partai {
     langkah,
   }
   partai.id = idPartai(partai)
+  const komentar = new Map(catur.getComments().map((c) => [c.fen, c.comment]))
+  const kontrol = bacaKontrol(partai.kontrolWaktu)
+  pasangWaktu(langkah, (l) => komentar.get(l.fenSesudah), kontrol)
+  if (kontrol) partai.waktuAwal = kontrol.awal
   return partai
 }
 

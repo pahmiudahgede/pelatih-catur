@@ -1,28 +1,17 @@
 import { Chess, type Move, type Square } from 'chess.js'
-import type { Skor, Warna } from '../tipe'
+import type { Warna } from '../tipe'
 import {
   NAMA_BUAH,
   NILAI,
   cariPin,
   diAntara,
+  ubahGiliran,
   untungLangkahMakan,
+  untungMakanDi,
 } from '../catur/papan'
-import { sasaranGarpu, type AturanPenjelasan } from './konteks'
-
-/** Jumlah langkah menuju mat untuk `warna`, atau null. */
-function matUntuk(skor: Skor, warna: Warna): number | null {
-  if (skor.jenis === 'akhir') return skor.pemenang === warna ? 0 : null
-  if (skor.jenis !== 'mat') return null
-  return skor.nilai > 0 === (warna === 'w') ? Math.abs(skor.nilai) : null
-}
-
-const daftar = (xs: string[]) =>
-  xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} dan ${xs.at(-1)}`
-const besar = (s: string) => s[0]!.toUpperCase() + s.slice(1)
-const punya = (siapa: string) =>
-  siapa === 'kamu' ? 'milikmu' : 'milik lawan'
-/** Keuntungan langkah makan pertama dalam variasi, dihitung dari posisi sebelumnya. */
-const untung = (m: Move) => untungLangkahMakan(new Chess(m.before), m)
+import { besar, daftar, matUntuk, punya, untung } from './bantu'
+import { sasaranGarpu, type AturanPenjelasan, type Konteks } from './konteks'
+import { akibatDari, matBarisBelakang, POLA, terlewatDari } from './pola'
 
 const matDibiarkan: AturanPenjelasan = {
   id: 'mat-dibiarkan',
@@ -32,14 +21,18 @@ const matDibiarkan: AturanPenjelasan = {
     if (n === null || n === 0 || matUntuk(k.skorSebelum, k.lawan) !== null) return null
     const m = k.hukuman[0]
     if (!m) return null
+    const belakang = matBarisBelakang(k.hukuman)
     return {
       id: this.id,
       bobot: Infinity,
-      judul: 'Ancaman mat terbuka',
+      judul: belakang ? 'Mat baris belakang' : 'Ancaman mat terbuka',
       teks:
-        n === 1
+        (n === 1
           ? `Setelah langkah ini, ${k.musuh} bisa langsung mat dengan ${m.san}.`
-          : `Setelah langkah ini, ${k.musuh} bisa memaksa mat dalam ${n} langkah, dimulai dengan ${m.san}.`,
+          : `Setelah langkah ini, ${k.musuh} bisa memaksa mat dalam ${n} langkah, dimulai dengan ${m.san}.`) +
+        (belakang
+          ? ` Raja ${punya(k.pelaku)} terkurung bidaknya sendiri di baris belakang, jadi beri raja jalan keluar lebih awal (misalnya majukan satu pion).`
+          : ''),
       panah: [[m.from, m.to]],
     }
   },
@@ -56,7 +49,9 @@ const matTerlewat: AturanPenjelasan = {
       id: this.id,
       bobot: Infinity,
       judul: 'Mat terlewat',
-      teks: `Di posisi ini ada mat dalam ${n} langkah, tapi ${k.pelaku} memilih langkah lain.`,
+      teks:
+        `Di posisi ini ada mat dalam ${n} langkah, tapi ${k.pelaku} memilih langkah lain.` +
+        (matBarisBelakang(k.seharusnya) ? ` Perhatikan raja ${punya(k.musuh)} yang terkurung di baris belakang.` : ''),
       rincian: m ? `Dimulai dengan ${m.san}.` : undefined,
     }
   },
@@ -142,6 +137,29 @@ const penjagaTerpakuRelatif: AturanPenjelasan = {
   },
 }
 
+/** Kenapa buah yang tidak ikut bergerak jadi bisa dimakan. Kosong kalau tidak ada sebab yang jelas. */
+function sebabTerbuka(k: Konteks, m: Move): string {
+  const sebelum = new Chess(k.langkah.fenSebelum)
+  const nama = NAMA_BUAH[k.langkah.buah]
+  if (sebelum.attackers(m.to, k.warna).includes(k.langkah.dari)) {
+    return ` Tadinya dijaga ${nama} yang baru saja pindah dari ${k.langkah.dari}.`
+  }
+  const terhalang = sebelum
+    .attackers(m.to, k.warna)
+    .find((p) => diAntara(p, k.langkah.ke, m.to))
+  if (terhalang && terhalang !== k.langkah.dari) {
+    return ` Tadinya dijaga ${NAMA_BUAH[sebelum.get(terhalang)!.type]} di ${terhalang}, tapi ${nama} sekarang menghalanginya.`
+  }
+  if (diAntara(m.from, k.langkah.dari, m.to)) {
+    return ` Garis serangannya terbuka karena ${nama} pergi dari ${k.langkah.dari}.`
+  }
+  const giliranLawan = ubahGiliran(k.langkah.fenSebelum)
+  if (giliranLawan && untungMakanDi(new Chess(giliranLawan, { skipValidation: true }), m.to) >= 1) {
+    return ' Ancaman ini sudah ada sebelum langkah tadi, tapi belum ditangani.'
+  }
+  return ''
+}
+
 const buahTakTerjaga: AturanPenjelasan = {
   id: 'buah-tak-terjaga',
   jenis: 'akibat',
@@ -167,7 +185,7 @@ const buahTakTerjaga: AturanPenjelasan = {
       id: this.id,
       bobot: rugi,
       judul: dijaga ? 'Buah kurang terjaga' : 'Buah tidak terjaga',
-      teks: `${subjek} ${alasan}, jadi ${k.musuh} bisa memakannya dengan ${m.san}.`,
+      teks: `${subjek} ${alasan}, jadi ${k.musuh} bisa memakannya dengan ${m.san}.${baruPindah ? '' : sebabTerbuka(k, m)}`,
       sorot: [m.to],
       panah: [[m.from, m.to]],
     }
@@ -318,9 +336,15 @@ export const ATURAN: AturanPenjelasan[] = [
   penjagaTerpaku,
   penjagaTerpakuRelatif,
   garpuLawan,
+  ...[POLA.terbuka, POLA.tusukSate, POLA.terjebak, POLA.makanSambilMengancam].map(akibatDari),
   buahTakTerjaga,
+  akibatDari(POLA.penjagaDisingkirkan),
   pinLawan,
+  ...[POLA.promosi, POLA.skakLaluMakan].map(akibatDari),
   garpuTerlewat,
+  ...[POLA.terbuka, POLA.tusukSate, POLA.terjebak, POLA.makanSambilMengancam].map(terlewatDari),
   makanTerlewat,
+  terlewatDari(POLA.penjagaDisingkirkan),
   pinTerlewat,
+  ...[POLA.promosi, POLA.skakLaluMakan].map(terlewatDari),
 ]

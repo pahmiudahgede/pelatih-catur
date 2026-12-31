@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { analisaPartai, nilaiPosisi, type Progres } from '@/lib/engine/analisaPartai'
-import type { Mesin } from '@/lib/engine/mesin'
+import { Dibatalkan, type Mesin } from '@/lib/engine/mesin'
 import { PengelolaMesin } from '@/lib/engine/pengelola'
 import { NAMA_VARIAN } from '@/lib/engine/varian'
 import type { AnalisaMentah, EvalPosisi, Partai, Tingkat } from '@/lib/tipe'
@@ -57,15 +57,16 @@ export const useMesin = defineStore('mesin', () => {
   }
 
   /** Menilai satu posisi. Kalau engine mati, dicoba sekali lagi dengan varian cadangan. */
-  async function nilai(fen: string, tingkat: Tingkat): Promise<EvalPosisi> {
+  async function nilai(fen: string, tingkat: Tingkat, signal?: AbortSignal): Promise<EvalPosisi> {
     const p = ambil()
     let m: Mesin | undefined
     try {
-      m = await p.ambil()
-      return await nilaiPosisi(m, fen, tingkat)
+      m = await p.ambil() // tanpa signal: engine yang sedang dimuat tetap berguna sesudahnya
+      return await nilaiPosisi(m, fen, tingkat, signal)
     } catch (e) {
+      if (signal?.aborted) throw new Dibatalkan()
       if (p !== pengelola || !p.turunkan(m)) throw e
-      return nilaiPosisi(await p.ambil(), fen, tingkat)
+      return nilaiPosisi(await p.ambil(), fen, tingkat, signal)
     }
   }
 

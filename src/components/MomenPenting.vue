@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import CatatanWaktu from './CatatanWaktu.vue'
 import IkonLabel from './IkonLabel.vue'
 import { INFO_LABEL } from '@/lib/analisa/label'
 import { nomorLangkah, persen } from '@/lib/format'
 import { usePartai } from '@/stores/partai'
 
 const s = usePartai()
-const daftar = computed(() => s.momen.map((h) => ({ h, alasan: s.penjelasanUntuk(h)[0] })))
+const daftar = computed(() => s.momen.map((h) => ({ h, alasan: s.penjelasanUntuk(h)[0], sebab: s.sebabWaktuUntuk(h) })))
 </script>
 
 <template>
@@ -16,7 +17,7 @@ const daftar = computed(() => s.momen.map((h) => ({ h, alasan: s.penjelasanUntuk
   <template v-else>
     <p class="redup pengantar">Diurutkan dari yang paling merugikan.</p>
     <ol>
-      <li v-for="{ h, alasan } in daftar" :key="h.langkah.ply" :class="{ aktif: s.ply === h.langkah.ply }">
+      <li v-for="{ h, alasan, sebab } in daftar" :key="h.langkah.ply" :class="{ aktif: s.ply === h.langkah.ply }">
         <button class="isi" type="button" @click="s.lompat(h.langkah.ply)">
           <span class="judul">
             <IkonLabel :label="h.label" />
@@ -27,6 +28,7 @@ const daftar = computed(() => s.momen.map((h) => ({ h, alasan: s.penjelasanUntuk
           <span v-if="alasan">{{ alasan.teks }}</span>
           <span v-else class="redup">Tidak ada pola sederhana yang cocok. Coba cari sendiri langkah yang lebih kuat.</span>
         </button>
+        <CatatanWaktu v-if="sebab" :langkah="h.langkah" :sebab="sebab" />
         <button class="tombol" type="button" @click="s.mulaiCoba(h.langkah.ply)">Coba cari langkah yang lebih baik</button>
       </li>
     </ol>

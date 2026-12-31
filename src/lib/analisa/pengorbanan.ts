@@ -1,6 +1,6 @@
 import { Chess, type PieceSymbol, type Square } from 'chess.js'
 import type { Langkah, Warna } from '../tipe'
-import { NILAI, daftarBuah, lawanDari, untungMakanTerbaik } from '../catur/papan'
+import { NILAI, daftarBuah, lawanDari, ubahGiliran, untungMakanTerbaik } from '../catur/papan'
 
 export interface Pengorbanan {
   petak: Square
@@ -55,13 +55,4 @@ function tawaranTerbesar(
     }
   }
   return hasil
-}
-
-/** Posisi yang sama tapi giliran lawan. null kalau sedang skak (tidak mungkin dilewati). */
-function ubahGiliran(fen: string): string | null {
-  if (new Chess(fen).inCheck()) return null
-  const b = fen.split(' ')
-  b[1] = b[1] === 'w' ? 'b' : 'w'
-  b[3] = '-'
-  return b.join(' ')
 }

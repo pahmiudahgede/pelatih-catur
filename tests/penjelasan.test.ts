@@ -135,6 +135,107 @@ describe('penjelasan', () => {
     expect(id(p)).not.toContain('pin-lawan')
   })
 
+  it('serangan terbuka', () => {
+    const p = uji({
+      fen: '6r1/B6p/P1b5/8/3RkP2/8/6PP/6K1 b - - 0 41',
+      main: 'Ke3',
+      sebelum: [cp(300), 'Kf5 g3 Kg4 Bb6 Rb8 Rb4'],
+      sesudah: [cp(700), 'Rd8+ Ke4 Rxg8 Bb5 Kf2 Bxa6'],
+    })
+    expect(p[0]!.id).toBe('serangan-terbuka')
+    expect(p[0]!.teks).toContain('gajah di belakangnya langsung menyerang raja milikmu di e3')
+  })
+
+  it('tusuk sate, dan versi terlewatnya tidak membocorkan langkah', () => {
+    const p = uji({
+      fen: '8/7p/P7/2B3R1/5P1r/5b1k/8/2K5 w - - 14 52',
+      main: 'Bd6',
+      sebelum: [cp(500), 'Be3 Rh6 a7 Ra6 f5 Be4'],
+      sesudah: [cp(120), 'Rh6 Be7 Rxa6 f5 Ra5 Bb4'],
+    })
+    expect(p[0]!.id).toBe('tusuk-sate')
+    const t = uji({
+      fen: '8/7p/P2B4/6R1/5P1r/5b1k/8/2K5 b - - 15 52',
+      main: 'Rg4',
+      sebelum: [cp(120), 'Rh6 Be7 Rxa6 f5 Ra5 Bb4'],
+      sesudah: [cp(600), 'Rh5+ Rh4 Ra5 Ba8 f5 Rd4'],
+    })
+    const terlewat = t.find((x) => x.id === 'tusuk-sate-terlewat')!
+    expect(terlewat.teks).not.toContain('Rh6')
+    expect(terlewat.rincian).toContain('Rh6')
+  })
+
+  it('buah terjebak', () => {
+    const p = uji({
+      fen: 'r1b2rk1/pp1p2b1/2n1p2p/5p1q/3P2n1/2P2NB1/PP2BPPP/RN1Q1RK1 b - - 10 15',
+      main: 'Rf6',
+      sebelum: [cp(50), 'f4 Bh4 d5 Re1 Rb8 Nbd2'],
+      sesudah: [cp(300), 'h3 f4 hxg4 Qxg4 Ne1 Qg5'],
+    })
+    expect(p[0]!.id).toBe('buah-terjebak')
+    expect(p[0]!.teks).toContain('Kuda milikmu di g4 terjebak')
+  })
+
+  it('penjaga disingkirkan', () => {
+    // Kuda f6 satu-satunya penjaga gajah d5. Putih menukar gajahnya dengan kuda itu dulu.
+    const p = uji({
+      fen: '6k1/pp3ppp/5n2/3b2B1/8/8/PP1R1PPP/6K1 b - - 0 1',
+      main: 'a6',
+      sebelum: [cp(200), 'Ne4 Rd1 Nxg5'],
+      sesudah: [cp(700), 'Bxf6 gxf6 Rxd5 Kf8'],
+    })
+    expect(p[0]!.id).toBe('penjaga-disingkirkan')
+    expect(p[0]!.teks).toContain('Gajah milikmu di d5 cuma dijaga kuda di f6')
+  })
+
+  it('skak dulu, lalu makan', () => {
+    const p = uji({
+      fen: '6k1/7p/8/8/1R4p1/1P6/P1P4r/3K4 b - - 1 30',
+      main: 'g3',
+      sebelum: [cp(100), 'h5 Ke1 g3 Kf1 Kf7 Rc4'],
+      sesudah: [cp(500), 'Rg4+ Kf7 Rxg3 h5 a4 Kf6'],
+    })
+    expect(p[0]!.id).toBe('skak-lalu-makan')
+  })
+
+  it('pion lolos promosi, dilacak sampai petak asalnya', () => {
+    const p = uji({
+      fen: '8/5p2/8/8/5k1p/3R2r1/P1K5/8 w - - 0 43',
+      main: 'Rxg3',
+      sebelum: [cp(-100), 'Rd4+ Kg5 Rd7 Rf3 a4 h3'],
+      sesudah: [cp(-900), 'hxg3 Kd3 g2 a3 g1=Q Ke2'],
+    })
+    expect(p[0]!.id).toBe('promosi')
+    expect(p[0]!.teks).toContain('Pion lawan di h4')
+  })
+
+  it('mat baris belakang memberi nasihat, mat jarak dekat tidak', () => {
+    const p = uji({
+      fen: '3r2k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1',
+      main: 'Rb7',
+      sebelum: [cp(0), 'h3 h6'],
+      sesudah: [mat(-1), 'Rd1#'],
+    })
+    expect(p[0]!.judul).toBe('Mat baris belakang')
+    const dekat = uji({
+      fen: 'rn1k1b1r/pbpp1Q1p/1p2p3/7B/3PP2q/P1N5/1PP2PPP/R3K2R b KQ - 0 12',
+      main: 'Nc6',
+      sebelum: [cp(290), 'Be7 O-O-O Qg5+ f4 Qh6 Be2'],
+      sesudah: [mat(1), 'Qe8#'],
+    })
+    expect(dekat[0]!.judul).toBe('Ancaman mat terbuka')
+  })
+
+  it('menyebut penjaga yang baru pergi', () => {
+    const p = uji({
+      fen: '6k1/5ppp/8/8/1b6/2N5/P3BPPP/4r1K1 w - - 0 1'.replace('4r1K1', '6K1').replace('1b6', '4r3'),
+      main: 'Nb5',
+      sebelum: [cp(100), 'Kf1 Kf8'],
+      sesudah: [cp(-300), 'Rxe2 a4 Kf8'],
+    })
+    expect(p[0]!.teks).toContain('Tadinya dijaga kuda yang baru saja pindah dari c3')
+  })
+
   it('tidak mengarang: pion kecil bukan alasan untuk kerugian besar', () => {
     const p = uji({
       fen: 'r2q4/ppp1kppQ/3bpnp1/6B1/3nN3/3B4/PPPK1PP1/R7 b - - 1 14',
@@ -142,7 +243,7 @@ describe('penjelasan', () => {
       sebelum: [cp(-470), 'Bf4+ Bxf4 Nxh7 Rh1 g5 Be3 Nf5'],
       sesudah: [cp(480), 'Qxg7 Bf4+ Bxf4 Nxe4+ Bxe4 Qb5'],
     })
-    expect(p).toEqual([])
+    expect(id(p)).toEqual(['skak-lalu-makan-terlewat'])
   })
 
   it('tidak mengarang: kesalahan posisional tanpa taktik', () => {

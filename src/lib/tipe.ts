@@ -37,6 +37,10 @@ export interface Langkah {
   dimakan?: PieceSymbol
   fenSebelum: string
   fenSesudah: string
+  /** Sisa waktu setelah melangkah, dalam detik. Hanya ada kalau PGN mencatat jam. */
+  sisa?: number
+  /** Lama berpikir untuk langkah ini, dalam detik. */
+  pikir?: number
 }
 
 export interface Partai {
@@ -52,6 +56,8 @@ export interface Partai {
   url?: string
   fenAwal: string
   langkah: Langkah[]
+  /** Waktu awal tiap pemain dalam detik, kalau kontrol waktunya diketahui. */
+  waktuAwal?: number
 }
 
 export type VarianEngine = 'full' | 'lite' | 'lite-single'

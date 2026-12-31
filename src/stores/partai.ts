@@ -5,6 +5,7 @@ import { muatBuku } from '@/lib/analisa/buku'
 import { LABEL_BURUK } from '@/lib/analisa/label'
 import { pilihMomen, susunLaporan, type HasilLangkah, type Laporan } from '@/lib/analisa/laporan'
 import { pvKeLangkah } from '@/lib/catur/papan'
+import { ringkasWaktu, sebabWaktu, type SebabWaktu } from '@/lib/analisa/waktu'
 import { bacaPgn } from '@/lib/catur/pgn'
 import { VERSI_ANALISA } from '@/lib/engine/analisaPartai'
 import { Dibatalkan } from '@/lib/engine/mesin'
@@ -19,6 +20,7 @@ import {
 } from '@/lib/simpan/db'
 import type { AnalisaMentah, Label, Langkah, Partai, Warna } from '@/lib/tipe'
 import { useAntrean } from './antrean'
+import { useJelajah } from './jelajah'
 import { useMesin } from './mesin'
 
 interface Coba {
@@ -41,6 +43,7 @@ interface Pratinjau {
 export const usePartai = defineStore('partai', () => {
   const mesin = useMesin()
   const antrean = useAntrean()
+  const jelajah = useJelajah()
 
   const partai = shallowRef<Partai | null>(null)
   const tersimpan = shallowRef<PartaiTersimpan | null>(null)
@@ -112,6 +115,7 @@ export const usePartai = defineStore('partai', () => {
     if (!p || pembatal) return
     const kendali = new AbortController()
     pembatal = kendali
+    jelajah.tutup()
     tutupCoba()
     pratinjau.value = null
     galat.value = ''
@@ -151,6 +155,7 @@ export const usePartai = defineStore('partai', () => {
   function keluar() {
     pembatal?.abort()
     pembatal = null
+    jelajah.tutup()
     lepasMesin?.()
     lepasMesin = null
     partai.value = tersimpan.value = mentah.value = laporan.value = pratinjau.value = null
@@ -180,6 +185,7 @@ export const usePartai = defineStore('partai', () => {
   // ---------- Navigasi ----------
 
   function lompat(ke: number) {
+    jelajah.tutup()
     tutupCoba()
     pratinjau.value = null
     ply.value = Math.min(Math.max(0, ke), partai.value?.langkah.length ?? 0)
@@ -187,6 +193,12 @@ export const usePartai = defineStore('partai', () => {
 
   /** Panah kiri/kanan. Saat melihat variasi, yang digeser adalah variasinya. */
   function geser(arah: 1 | -1) {
+    if (jelajah.aktif) {
+      // Mundur dari awal cabang berarti kembali ke partai.
+      if (arah < 0 && jelajah.indeks === 0) jelajah.tutup()
+      else jelajah.ke(jelajah.indeks + arah)
+      return
+    }
     const v = pratinjau.value
     if (v) {
       const i = v.indeks + arah
@@ -195,6 +207,23 @@ export const usePartai = defineStore('partai', () => {
     }
     if (coba.value) return
     lompat(ply.value + arah)
+  }
+
+  /** Menggerakkan buah di luar mode coba: ikut partai, atau membuat cabang sendiri. */
+  function gerakBebas(uci: string) {
+    const p = partai.value
+    if (!p) return
+    if (jelajah.aktif) return jelajah.mainkan(uci)
+    const v = pratinjau.value
+    if (v) {
+      if (v.langkah[v.indeks]?.lan === uci) return geser(1)
+      pratinjau.value = null
+      const dasar = p.langkah[ply.value - 1]?.fenSebelum === v.fenDasar ? ply.value - 1 : -1
+      return jelajah.mulai(v.fenDasar, v.langkah.slice(0, v.indeks), uci, mentah.value?.posisi[dasar])
+    }
+    if (p.langkah[ply.value]?.uci === uci) return lompat(ply.value + 1)
+    const fen = p.langkah[ply.value - 1]?.fenSesudah ?? p.fenAwal
+    jelajah.mulai(fen, [], uci, mentah.value?.posisi[ply.value])
   }
 
   /** Pindah ke langkah berikutnya dengan label tertentu, berputar kembali ke awal. */
@@ -214,6 +243,17 @@ export const usePartai = defineStore('partai', () => {
   const burukUntukku = (h: HasilLangkah) =>
     h.langkah.warna === aku.value && LABEL_BURUK.includes(h.label)
 
+  const waktuku = computed(() =>
+    partai.value && laporan.value ? ringkasWaktu(partai.value, laporan.value, aku.value) : null,
+  )
+  /** Peran waktu di langkah burukmu. null kalau tidak menonjol atau bukan langkahmu. */
+  function sebabWaktuUntuk(h: HasilLangkah): SebabWaktu | null {
+    const awal = partai.value?.waktuAwal
+    return waktuku.value && awal && h.langkah.warna === aku.value
+      ? sebabWaktu(h, awal, waktuku.value.biasa)
+      : null
+  }
+
   function penjelasanUntuk(h: HasilLangkah): Penjelasan[] {
     const m = mentah.value
     if (!m || !LABEL_BURUK.includes(h.label)) return []
@@ -229,6 +269,7 @@ export const usePartai = defineStore('partai', () => {
   }
 
   function lihatVariasi(n: number, indeks: number) {
+    jelajah.tutup()
     const l = partai.value?.langkah[n - 1]
     if (l) pratinjau.value = { fenDasar: l.fenSebelum, langkah: variasiTerbaik(n), indeks }
   }
@@ -240,6 +281,7 @@ export const usePartai = defineStore('partai', () => {
   // ---------- Coba cari langkah yang lebih baik ----------
 
   function mulaiCoba(n: number) {
+    jelajah.tutup()
     pratinjau.value = null
     ply.value = n
     orientasi.value = partai.value!.langkah[n - 1]!.warna
@@ -301,7 +343,7 @@ export const usePartai = defineStore('partai', () => {
     partai, mentah, laporan, aku, orientasi, ply, status, progres, galat,
     coba, pratinjau, jawabanDibuka, sekarang, momen, plyMomen,
     buka, analisa, batal, keluar, gantiSisi,
-    lompat, geser, lompatKeLabel,
+    lompat, geser, gerakBebas, lompatKeLabel, waktuku, sebabWaktuUntuk,
     burukUntukku, penjelasanUntuk, variasiTerbaik, lihatVariasi, bukaJawaban,
     mulaiCoba, tutupCoba, mainkanCoba, ulangiCoba, mintaPetunjuk,
   }

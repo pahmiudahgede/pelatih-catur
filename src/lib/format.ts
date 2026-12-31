@@ -26,3 +26,21 @@ export function kiraWaktu(ms: number): string {
   const bulat = Math.round(menit / 10) * 10
   return `sekitar ${Math.floor(bulat / 60)} jam${bulat % 60 ? ` ${bulat % 60} menit` : ''}`
 }
+
+/** Jam catur: "9:58", "1:02:03", dan "0:07.4" kalau di bawah 20 detik. */
+export function jamRapi(detik: number): string {
+  const d = Math.floor(detik)
+  const dua = (n: number) => String(n).padStart(2, '0')
+  const jam = Math.floor(d / 3600)
+  const menit = Math.floor((d % 3600) / 60)
+  const pecahan = detik < 20 && detik % 1 ? `.${Math.floor((detik % 1) * 10)}` : ''
+  return jam ? `${jam}:${dua(menit)}:${dua(d % 60)}` : `${menit}:${dua(d % 60)}${pecahan}`
+}
+
+/** Lama berpikir: "0,4 detik", "12 detik", "1 menit 20 detik". */
+export function lamaRapi(detik: number): string {
+  if (detik < 3) return `${detik.toFixed(1).replace('.', ',')} detik`
+  const d = Math.round(detik)
+  if (d < 60) return `${d} detik`
+  return `${Math.floor(d / 60)} menit${d % 60 ? ` ${d % 60} detik` : ''}`
+}

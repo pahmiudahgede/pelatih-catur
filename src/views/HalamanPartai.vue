@@ -6,18 +6,22 @@ import GrafikEval from '@/components/GrafikEval.vue'
 import KartuLangkah from '@/components/KartuLangkah.vue'
 import MomenPenting from '@/components/MomenPenting.vue'
 import PanelCoba from '@/components/PanelCoba.vue'
+import PanelJelajah from '@/components/PanelJelajah.vue'
 import PapanCatur, { type Panah } from '@/components/PapanCatur.vue'
+import RingkasanWaktu from '@/components/RingkasanWaktu.vue'
 import TabelRingkasan from '@/components/TabelRingkasan.vue'
 import { lawanDari } from '@/lib/catur/papan'
 import { NAMA_VARIAN } from '@/lib/engine/varian'
-import { akurasiRapi, tanggalRapi } from '@/lib/format'
+import { akurasiRapi, jamRapi, tanggalRapi } from '@/lib/format'
 import type { Skor, Warna } from '@/lib/tipe'
+import { useJelajah } from '@/stores/jelajah'
 import { useMesin } from '@/stores/mesin'
 import { usePartai } from '@/stores/partai'
 
 const props = defineProps<{ id: string; ply?: number }>()
 const s = usePartai()
 const mesin = useMesin()
+const j = useJelajah()
 const tab = ref<'momen' | 'langkah' | 'ringkasan'>('momen')
 const tampilPanah = ref(true)
 
@@ -37,9 +41,26 @@ onBeforeUnmount(() => s.keluar())
 
 const sibuk = computed(() => s.status === 'menyiapkan' || s.status === 'menganalisa')
 
-/** Satu sumber untuk isi papan: variasi > mode coba > posisi partai. */
+/** Satu sumber untuk isi papan: cabang sendiri > variasi > mode coba > posisi partai. */
 const papan = computed(() => {
   const p = s.partai!
+  if (j.aktif) {
+    const m = j.terakhir
+    const alasan = j.nilaiTerakhir(s.aku)?.penjelasan.find((x) => x.panah)
+    return {
+      fen: j.fen,
+      terakhir: m ? ([m.from, m.to] as [string, string]) : undefined,
+      panah: (!tampilPanah.value
+        ? []
+        : alasan
+          ? alasan.panah!.map(([dari, ke]) => ({ dari, ke, jenis: 'ancaman' }))
+          : j.saran
+            ? [{ dari: j.saran.from, ke: j.saran.to, jenis: 'terbaik' }]
+            : []) as Panah[],
+      sorot: (tampilPanah.value ? (alasan?.sorot ?? []) : []) as string[],
+      skor: j.evalSekarang?.variasi[0]?.skor ?? null,
+    }
+  }
   const v = s.pratinjau
   if (v) {
     const m = v.langkah[v.indeks - 1]
@@ -87,9 +108,20 @@ const papan = computed(() => {
   }
 })
 
-const bisaCoba = computed(() => s.coba?.fase === 'menunggu' && !s.pratinjau)
+const modeCoba = computed(() => !!s.coba && !s.pratinjau)
+const bisaJalan = computed(() => (modeCoba.value ? s.coba!.fase === 'menunggu' : !sibuk.value))
+const gerak = (uci: string) => (modeCoba.value ? s.mainkanCoba(uci) : s.gerakBebas(uci))
+
+/** Jam pemain setelah langkah terakhirnya di posisi yang tampil. */
+function jam(w: Warna): string | null {
+  const p = s.partai!
+  if (!p.waktuAwal) return null
+  const l = p.langkah.slice(0, s.ply).reverse().find((x) => x.warna === w)
+  const detik = l ? l.sisa : p.waktuAwal
+  return detik === undefined ? null : jamRapi(detik)
+}
 /** Di HP papan ada di atas daftar, jadi kembalikan layar ke papan saat posisinya berganti. */
-watch([() => s.ply, () => s.coba?.ply], () => {
+watch([() => s.ply, () => s.coba?.ply, () => j.aktif], () => {
   if (window.innerWidth < 900 && window.scrollY > 0) {
     const halus = !matchMedia('(prefers-reduced-motion: reduce)').matches
     window.scrollTo({ top: 0, behavior: halus ? 'smooth' : 'auto' })
@@ -135,8 +167,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
             :langkah-terakhir="papan.terakhir"
             :panah="papan.panah"
             :sorot="papan.sorot"
-            :bisa-jalan="bisaCoba"
-            @langkah="s.mainkanCoba"
+            :bisa-jalan="bisaJalan"
+            @langkah="gerak"
           />
         </div>
         <div class="pemain">
@@ -144,20 +176,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
           <strong>{{ pemain(w).nama }}</strong>
           <span v-if="pemain(w).elo" class="redup angka">{{ pemain(w).elo }}</span>
           <span v-if="w === s.aku" class="redup">(kamu)</span>
+          <span v-if="jam(w)" class="jam angka" :class="{ sepi: j.aktif }" title="Sisa waktu di posisi ini">{{ jam(w) }}</span>
           <span v-if="s.laporan" class="akurasi angka">Akurasi {{ akurasiRapi(pemain(w).akurasi) }}</span>
         </div>
       </template>
 
       <nav class="kendali" aria-label="Navigasi langkah">
         <button class="tombol" type="button" aria-label="Ke posisi awal" :disabled="!!s.coba" @click="s.lompat(0)"><svg viewBox="0 0 20 20"><path d="M5 4v12M16 4l-7 6 7 6z" /></svg></button>
-        <button class="tombol" type="button" aria-label="Mundur satu langkah" :disabled="!!s.coba && !s.pratinjau" @click="s.geser(-1)"><svg viewBox="0 0 20 20"><path d="m14 4-7 6 7 6z" /></svg></button>
-        <button class="tombol" type="button" aria-label="Maju satu langkah" :disabled="!!s.coba && !s.pratinjau" @click="s.geser(1)"><svg viewBox="0 0 20 20"><path d="m6 4 7 6-7 6z" /></svg></button>
+        <button class="tombol" type="button" aria-label="Mundur satu langkah" :disabled="modeCoba && !j.aktif" @click="s.geser(-1)"><svg viewBox="0 0 20 20"><path d="m14 4-7 6 7 6z" /></svg></button>
+        <button class="tombol" type="button" aria-label="Maju satu langkah" :disabled="modeCoba && !j.aktif" @click="s.geser(1)"><svg viewBox="0 0 20 20"><path d="m6 4 7 6-7 6z" /></svg></button>
         <button class="tombol" type="button" aria-label="Ke posisi akhir" :disabled="!!s.coba" @click="s.lompat(s.partai.langkah.length)"><svg viewBox="0 0 20 20"><path d="M15 4v12M4 4l7 6-7 6z" /></svg></button>
         <button class="tombol" type="button" @click="balik">Balik papan</button>
         <button v-if="s.laporan" class="tombol" type="button" :aria-pressed="tampilPanah" @click="tampilPanah = !tampilPanah">Panah</button>
       </nav>
 
-      <GrafikEval v-if="s.laporan" :class="{ 'sedang-coba': s.coba }" :laporan="s.laporan" :ply="s.ply" :momen="s.plyMomen" @pilih="s.lompat" />
+      <GrafikEval v-if="s.laporan" :class="{ 'sedang-coba': s.coba || j.aktif }" :laporan="s.laporan" :ply="s.ply" :momen="s.plyMomen" @pilih="s.lompat" />
     </div>
 
     <div class="kanan">
@@ -172,15 +205,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
         </p>
         <button class="tombol" type="button" @click="s.batal()">Batal</button>
       </section>
-      <section v-else-if="!s.laporan && s.status === 'siap'" class="proses">
+      <section v-else-if="!s.laporan && s.status === 'siap' && !j.aktif" class="proses">
         <h2>Partai ini belum dianalisa</h2>
         <p class="redup">Kamu tetap bisa menyusuri langkahnya.</p>
         <button class="tombol utama" type="button" @click="s.analisa()">Analisa partai</button>
       </section>
 
+      <div v-if="!s.laporan && !sibuk && j.aktif" class="sorotan"><PanelJelajah /></div>
       <template v-if="s.laporan && !sibuk">
         <div class="sorotan">
-          <PanelCoba v-if="s.coba" />
+          <PanelJelajah v-if="j.aktif" />
+          <PanelCoba v-else-if="s.coba" />
           <KartuLangkah v-else />
         </div>
         <div class="tab" role="tablist">
@@ -193,6 +228,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
         <MomenPenting v-else-if="tab === 'momen'" />
         <template v-else>
           <TabelRingkasan :partai="s.partai" :laporan="s.laporan" :aku="s.aku" @lompat="s.lompatKeLabel" />
+          <RingkasanWaktu v-if="s.waktuku" :waktu="s.waktuku" />
           <dl>
             <dt>Hasil</dt><dd>{{ s.partai.hasil }}</dd>
             <template v-if="s.partai.tanggal"><dt>Tanggal</dt><dd>{{ tanggalRapi(s.partai.tanggal) }}</dd></template>
@@ -256,6 +292,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
 }
 .pemain .putih { background: #fff; }
 .pemain .hitam { background: #1a2340; }
+.jam {
+  margin-left: auto;
+  padding: 0 0.45rem;
+  border-radius: 4px;
+  background: var(--kertas);
+  border: 1px solid var(--garis);
+  font-weight: 700;
+}
+.jam.sepi {
+  opacity: 0.45;
+}
+.jam + .akurasi {
+  margin-left: 0;
+}
 .akurasi {
   margin-left: auto;
   font-weight: 700;

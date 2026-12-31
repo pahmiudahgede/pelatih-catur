@@ -115,44 +115,82 @@ export interface Pin {
   mutlak: boolean
 }
 
-/** Mencari buah milik `korban` yang terpaku oleh gajah, benteng, atau menteri lawan. */
-export function cariPin(catur: Chess, korban: Warna): Pin[] {
-  const hasil: Pin[] = []
-  for (const s of daftarBuah(catur, lawanDari(korban))) {
-    const arah =
-      s.type === 'b' ? ARAH_MIRING
-      : s.type === 'r' ? ARAH_LURUS
-      : s.type === 'q' ? [...ARAH_LURUS, ...ARAH_MIRING]
-      : []
-    for (const [dx, dy] of arah) {
-      let depan: { petak: Square; buah: PieceSymbol } | null = null
-      for (
-        let x = kolom(s.square) + dx, y = baris(s.square) + dy;
-        x >= 0 && x < 8 && y >= 0 && y < 8;
-        x += dx, y += dy
-      ) {
-        const petak = petakDari(x, y)
-        const isi = catur.get(petak)
-        if (!isi) continue
-        if (isi.color !== korban) break
-        if (!depan) {
-          if (isi.type === 'k') break
-          depan = { petak, buah: isi.type }
-          continue
-        }
-        const mutlak = isi.type === 'k'
-        // Pin relatif: yang di belakang lebih mahal dari penutupnya, dan memang rugi kalau diambil.
-        const relatif =
-          NILAI[isi.type] > NILAI[depan.buah] &&
-          (NILAI[isi.type] > NILAI[s.type] || !catur.isAttacked(petak, korban))
-        if (mutlak || relatif) {
-          hasil.push({ penyerang: s.square, terpaku: depan.petak, belakang: petak, mutlak })
-        }
+interface Isi {
+  petak: Square
+  buah: PieceSymbol
+}
+
+/** Dua buah lawan pertama yang segaris di depan gajah, benteng, atau menteri di `dari`. */
+export function pasanganSegaris(catur: Chess, dari: Square): { depan: Isi; belakang: Isi }[] {
+  const penyerang = catur.get(dari)
+  const arah =
+    penyerang?.type === 'b' ? ARAH_MIRING
+    : penyerang?.type === 'r' ? ARAH_LURUS
+    : penyerang?.type === 'q' ? [...ARAH_LURUS, ...ARAH_MIRING]
+    : []
+  const hasil: { depan: Isi; belakang: Isi }[] = []
+  for (const [dx, dy] of arah) {
+    let depan: Isi | null = null
+    for (
+      let x = kolom(dari) + dx, y = baris(dari) + dy;
+      x >= 0 && x < 8 && y >= 0 && y < 8;
+      x += dx, y += dy
+    ) {
+      const petak = petakDari(x, y)
+      const isi = catur.get(petak)
+      if (!isi) continue
+      if (isi.color === penyerang!.color) break
+      if (depan) {
+        hasil.push({ depan, belakang: { petak, buah: isi.type } })
         break
       }
+      depan = { petak, buah: isi.type }
     }
   }
   return hasil
+}
+
+/** Mencari buah milik `korban` yang terpaku oleh gajah, benteng, atau menteri lawan. */
+export function cariPin(catur: Chess, korban: Warna): Pin[] {
+  return daftarBuah(catur, lawanDari(korban)).flatMap((s) =>
+    pasanganSegaris(catur, s.square)
+      .filter(({ depan, belakang }) => {
+        if (depan.buah === 'k') return false
+        if (belakang.buah === 'k') return true
+        // Pin relatif: yang di belakang lebih mahal dari penutupnya, dan memang rugi kalau diambil.
+        return (
+          NILAI[belakang.buah] > NILAI[depan.buah] &&
+          (NILAI[belakang.buah] > NILAI[s.type] || !catur.isAttacked(belakang.petak, korban))
+        )
+      })
+      .map(({ depan, belakang }) => ({
+        penyerang: s.square,
+        terpaku: depan.petak,
+        belakang: belakang.petak,
+        mutlak: belakang.buah === 'k',
+      })),
+  )
+}
+
+/** Posisi yang sama tapi giliran lawan. null kalau sedang skak (tidak mungkin dilewati). */
+export function ubahGiliran(fen: string): string | null {
+  if (new Chess(fen).inCheck()) return null
+  const b = fen.split(' ')
+  b[1] = b[1] === 'w' ? 'b' : 'w'
+  b[3] = '-'
+  return b.join(' ')
+}
+
+/** Keuntungan terbesar dari memakan buah di satu petak, untuk pihak yang giliran jalan. */
+export function untungMakanDi(catur: Chess, petak: Square): number {
+  if (!catur.isAttacked(petak, catur.turn())) return 0
+  return Math.max(
+    0,
+    ...catur
+      .moves({ verbose: true })
+      .filter((m) => m.to === petak && m.captured)
+      .map((m) => untungLangkahMakan(catur, m)),
+  )
 }
 
 /** Apakah `tengah` berada tepat di garis antara `a` dan `b`. */

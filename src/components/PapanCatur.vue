@@ -83,9 +83,14 @@ onMounted(() => {
 })
 onBeforeUnmount(() => papan?.destroy())
 
-watch(konfigurasi, (k) => {
+// Dibandingkan isinya, bukan objeknya. Kalau tidak, hasil engine yang datang belakangan
+// akan melepas buah yang sedang kamu pegang.
+const kunci = computed(() =>
+  JSON.stringify([props.fen, props.orientasi, props.langkahTerakhir, props.sorot, props.bisaJalan]),
+)
+watch(kunci, () => {
   promosi.value = null
-  papan?.set(k)
+  papan?.set(konfigurasi.value)
 })
 watch(bentuk, (b) => papan?.setAutoShapes(b))
 
