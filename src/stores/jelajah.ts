@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { Chess, type Move } from 'chess.js'
 import { labelDariHilang } from '@/lib/analisa/label'
-import { hitungHilang } from '@/lib/analisa/laporan'
+import { hitungHilang, type HasilLangkah } from '@/lib/analisa/laporan'
+import { akurasiLangkah } from '@/lib/analisa/peluang'
 import { jalan } from '@/lib/catur/papan'
 import { Dibatalkan } from '@/lib/engine/mesin'
 import { jelaskan, type Penjelasan } from '@/lib/penjelasan'
@@ -12,7 +13,7 @@ import { usePengaturan } from './pengaturan'
 
 export interface NilaiJelajah {
   label: Label
-  hilang: number
+  hasil: HasilLangkah
   penjelasan: Penjelasan[]
 }
 
@@ -60,9 +61,19 @@ export const useJelajah = defineStore('jelajah', () => {
       fenSebelum: m.before,
       fenSesudah: m.after,
     }
-    const { hilang } = hitungHilang(l, sebelum, sesudah)
+    const { hilang, menangSebelum, menangSesudah } = hitungHilang(l, sebelum, sesudah)
     const label = labelDariHilang(hilang)
-    return { label, hilang, penjelasan: hilang > 5 ? jelaskan(l, sebelum, sesudah, kamu) : [] }
+    const hasil: HasilLangkah = {
+      langkah: l,
+      label,
+      menangSebelum,
+      menangSesudah,
+      hilang,
+      akurasi: akurasiLangkah(hilang),
+      skorSesudah: sesudah.variasi[0]!.skor,
+      terbaik: null,
+    }
+    return { label, hasil, penjelasan: hilang > 5 ? jelaskan(l, sebelum, sesudah, kamu) : [] }
   }
 
   /**

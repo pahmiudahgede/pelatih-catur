@@ -28,6 +28,11 @@ export interface Konteks {
 
 export interface Penjelasan {
   id: string
+  /** Kunci kalimat santai di asisten/kalimat.ts, beserta kata-kata pengisinya. */
+  kunci: string
+  isi: Record<string, string | number>
+  /** Kalimat tambahan, misalnya kenapa penjaganya hilang. */
+  tambahan?: { kunci: string; isi: Record<string, string | number> }[]
   judul: string
   /** Aman dibaca sebelum mencoba sendiri: tidak menyebut langkah terbaiknya. */
   teks: string

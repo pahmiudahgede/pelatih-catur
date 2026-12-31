@@ -46,7 +46,8 @@ const papan = computed(() => {
   const p = s.partai!
   if (j.aktif) {
     const m = j.terakhir
-    const alasan = j.nilaiTerakhir(s.aku)?.penjelasan.find((x) => x.panah)
+    const nilai = j.nilaiTerakhir(s.aku)
+    const alasan = nilai?.penjelasan.find((x) => x.panah)
     return {
       fen: j.fen,
       terakhir: m ? ([m.from, m.to] as [string, string]) : undefined,
@@ -59,6 +60,8 @@ const papan = computed(() => {
             : []) as Panah[],
       sorot: (tampilPanah.value ? (alasan?.sorot ?? []) : []) as string[],
       skor: j.evalSekarang?.variasi[0]?.skor ?? null,
+      san: m?.san,
+      tanda: m && nilai ? { petak: m.to as string, label: nilai.label } : undefined,
     }
   }
   const v = s.pratinjau
@@ -71,6 +74,8 @@ const papan = computed(() => {
       panah: berikut ? [{ dari: berikut.from, ke: berikut.to, jenis: 'terbaik' }] as Panah[] : [],
       sorot: [] as string[],
       skor: null as Skor | null,
+      san: m?.san,
+      tanda: undefined,
     }
   }
   const c = s.coba
@@ -86,6 +91,8 @@ const papan = computed(() => {
         : [{ dari: asli.dari, ke: asli.ke, jenis: 'dimainkan' } as Panah],
       sorot: !l && c.petunjuk > 1 && terbaik ? [terbaik.from as string] : [],
       skor: s.mentah?.posisi[c.ply - 1]?.variasi[0]?.skor ?? null,
+      san: l?.san,
+      tanda: l && c.hasil ? { petak: l.ke as string, label: c.hasil.label } : undefined,
     }
   }
   const l = p.langkah[s.ply - 1]
@@ -105,6 +112,8 @@ const papan = computed(() => {
     panah,
     sorot: tampilPanah.value ? ((alasan?.sorot ?? []) as string[]) : [],
     skor: s.mentah?.posisi[s.ply]?.variasi[0]?.skor ?? null,
+    san: l?.san,
+    tanda: h ? { petak: h.langkah.ke as string, label: h.label } : undefined,
   }
 })
 
@@ -167,6 +176,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
             :langkah-terakhir="papan.terakhir"
             :panah="papan.panah"
             :sorot="papan.sorot"
+            :san="papan.san"
+            :tanda="papan.tanda"
             :bisa-jalan="bisaJalan"
             @langkah="gerak"
           />
@@ -190,7 +201,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
         <button v-if="s.laporan" class="tombol" type="button" :aria-pressed="tampilPanah" @click="tampilPanah = !tampilPanah">Panah</button>
       </nav>
 
-      <GrafikEval v-if="s.laporan" :class="{ 'sedang-coba': s.coba || j.aktif }" :laporan="s.laporan" :ply="s.ply" :momen="s.plyMomen" @pilih="s.lompat" />
+      <GrafikEval v-if="s.laporan" class="grafik-partai" :laporan="s.laporan" :ply="s.ply" :momen="s.plyMomen" @pilih="s.lompat" />
     </div>
 
     <div class="kanan">
@@ -416,9 +427,20 @@ dd { margin: 0; }
 }
 
 @media (max-width: 899px) {
-  /* Beri tempat supaya hasil percobaan langsung terlihat di bawah papan. */
-  .sedang-coba {
-    display: none;
+  /* Asisten tepat di bawah papan, grafik paling bawah. */
+  .halaman {
+    gap: 0.4rem;
+  }
+  .kiri {
+    display: contents;
+  }
+  .kanan {
+    order: 1;
+    margin-top: 0.3rem;
+  }
+  .grafik-partai {
+    order: 2;
+    margin-top: 0.6rem;
   }
 }
 

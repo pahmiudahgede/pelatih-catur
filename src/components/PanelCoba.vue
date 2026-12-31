@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AsistenBicara from './AsistenBicara.vue'
 import BarisVariasi from './BarisVariasi.vue'
 import UraianHasil from './UraianHasil.vue'
+import { ucapkan } from '@/lib/asisten/bicara'
 import { NAMA_BUAH } from '@/lib/catur/papan'
 import { nomorLangkah } from '@/lib/format'
 import { usePartai } from '@/stores/partai'
@@ -22,12 +24,14 @@ function lihatJawaban() {
 <template>
   <section class="coba" aria-live="polite">
     <template v-if="c.fase !== 'hasil'">
-      <h2>Giliranmu mencari</h2>
+      <AsistenBicara suasana="mikir">
+        <p v-if="c.fase === 'menilai' && c.dimainkan">{{ ucapkan('coba-menilai', { langkah: c.dimainkan.san }, asli.fenSebelum) }}</p>
+        <p v-else>{{ ucapkan('coba-mulai', {}, asli.fenSebelum) }}</p>
+      </AsistenBicara>
       <p>
         Di partai, {{ asli.warna === s.aku ? 'kamu' : 'lawan' }} memainkan
         <strong>{{ nomorLangkah(asli) }} {{ asli.san }}</strong>. Gerakkan buah di papan untuk mencoba langkah lain.
       </p>
-      <p v-if="c.fase === 'menilai'"><strong>Menilai {{ c.dimainkan?.san }}…</strong></p>
       <p v-if="c.petunjuk && terbaik" class="petunjuk">
         Petunjuk: gerakkan {{ NAMA_BUAH[terbaik.piece] }}<template v-if="c.petunjuk > 1"> yang ada di {{ terbaik.from }}</template>.
       </p>
@@ -35,7 +39,7 @@ function lihatJawaban() {
     </template>
 
     <template v-else-if="c.hasil">
-      <UraianHasil :hasil="c.hasil" :terbaik="terbaik" />
+      <UraianHasil :hasil="c.hasil" :terbaik="terbaik" :benih="asli.fenSebelum" />
     </template>
 
     <div v-if="jawabanTampil && variasi.length" class="jawaban">
@@ -57,9 +61,6 @@ function lihatJawaban() {
   display: grid;
   gap: 0.6rem;
   align-content: start;
-}
-h2 {
-  font-size: 1.35rem;
 }
 .petunjuk {
   justify-self: start;

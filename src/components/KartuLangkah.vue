@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AsistenBicara from './AsistenBicara.vue'
 import BarisVariasi from './BarisVariasi.vue'
-import CatatanWaktu from './CatatanWaktu.vue'
 import IkonLabel from './IkonLabel.vue'
 import { INFO_LABEL, LABEL_BURUK } from '@/lib/analisa/label'
-import { NAMA_BUAH } from '@/lib/catur/papan'
+import { teksSkor } from '@/lib/analisa/peluang'
+import { ucapkan } from '@/lib/asisten/bicara'
+import { komentarLangkah } from '@/lib/asisten/komentar'
 import { jamRapi, lamaRapi, nomorLangkah, persen } from '@/lib/format'
 import { usePartai } from '@/stores/partai'
 
@@ -14,51 +16,53 @@ const buruk = computed(() => !!h.value && LABEL_BURUK.includes(h.value.label))
 const milikku = computed(() => !!h.value && s.burukUntukku(h.value))
 /** Jawaban untuk kesalahanmu sendiri disembunyikan dulu, supaya sempat mencari. */
 const terbuka = computed(() => !milikku.value || s.jawabanDibuka.has(s.ply))
-const sebab = computed(() => (h.value ? s.sebabWaktuUntuk(h.value) : null))
 const penjelasan = computed(() => (h.value ? s.penjelasanUntuk(h.value) : []))
+/** Rincian taktik untuk kesalahanmu. Untuk lawan sudah disebut asistennya. */
+const rincian = computed(() => (milikku.value ? penjelasan.value.flatMap((p) => p.rincian ?? []) : []))
 const variasi = computed(() => (buruk.value && terbuka.value ? s.variasiTerbaik(s.ply) : []))
+
+const benih = computed(() => s.partai!.id)
+const pembuka = computed(() => {
+  const nama = s.laporan?.pembukaan?.nama
+  return [ucapkan('halo', {}, benih.value), ...(nama ? [ucapkan('halo-pembukaan', { nama }, benih.value)] : [])]
+})
+const komentar = computed(() =>
+  h.value
+    ? komentarLangkah(h.value, s.partai!.langkah[s.ply - 2], penjelasan.value, s.sebabWaktuUntuk(h.value), {
+        benih: benih.value,
+        aku: s.aku,
+      })
+    : null,
+)
 </script>
 
 <template>
   <section class="kartu" aria-live="polite">
     <template v-if="!h">
-      <h2>Posisi awal</h2>
-      <p v-if="s.laporan?.pembukaan?.nama">Pembukaan: <strong>{{ s.laporan.pembukaan.nama }}</strong> ({{ s.laporan.pembukaan.eco }})</p>
-      <p class="redup">Pakai tombol di bawah papan atau panah kiri dan kanan di keyboard untuk menyusuri partai. Kamu juga bisa menggerakkan buah untuk mencoba langkah sendiri.</p>
+      <AsistenBicara suasana="senang"><p v-for="k in pembuka" :key="k">{{ k }}</p></AsistenBicara>
+      <p class="redup">Pakai tombol di bawah papan atau panah kiri dan kanan di keyboard. Kamu juga bisa menggerakkan buah untuk mencoba langkah sendiri.</p>
     </template>
 
     <template v-else>
-      <header>
-        <IkonLabel :label="h.label" besar />
-        <h2>{{ nomorLangkah(h.langkah) }} {{ h.langkah.san }}</h2>
-        <span class="nama">{{ INFO_LABEL[h.label].nama }}</span>
-      </header>
-      <p v-if="buruk" class="angka">
-        {{ h.langkah.warna === s.aku ? 'Peluang menangmu' : 'Peluang menang lawan' }} turun dari
-        <strong>{{ persen(h.menangSebelum) }}</strong> ke <strong>{{ persen(h.menangSesudah) }}</strong>.
-      </p>
-      <p v-else-if="h.pengorbanan">
-        {{ h.langkah.warna === s.aku ? 'Kamu' : 'Lawan' }} mengorbankan {{ NAMA_BUAH[h.pengorbanan.buah] }} di
-        {{ h.pengorbanan.petak }}, dan posisinya tetap baik.
-      </p>
-      <p v-else>{{ INFO_LABEL[h.label].arti }}.</p>
+      <AsistenBicara :suasana="komentar!.suasana">
+        <header>
+          <IkonLabel :label="h.label" />
+          <h2>{{ nomorLangkah(h.langkah) }} {{ h.langkah.san }}</h2>
+          <span class="nama">{{ INFO_LABEL[h.label].nama }}</span>
+          <span class="skor angka">{{ teksSkor(h.skorSesudah) }}</span>
+        </header>
+        <p v-for="(k, i) in komentar!.kalimat" :key="i">{{ k }}</p>
+      </AsistenBicara>
 
-      <p v-if="h.langkah.pikir !== undefined && h.langkah.sisa !== undefined && !sebab" class="redup angka">
-        Berpikir {{ lamaRapi(h.langkah.pikir) }}, sisa waktu {{ jamRapi(h.langkah.sisa) }}.
+      <p class="fakta redup angka">
+        <span v-if="buruk">{{ h.langkah.warna === s.aku ? 'Peluang menangmu' : 'Peluang menang lawan' }}: {{ persen(h.menangSebelum) }} jadi <strong>{{ persen(h.menangSesudah) }}</strong></span>
+        <span v-if="h.langkah.pikir !== undefined && h.langkah.sisa !== undefined">Berpikir {{ lamaRapi(h.langkah.pikir) }}, sisa {{ jamRapi(h.langkah.sisa) }}</span>
       </p>
-      <CatatanWaktu v-if="sebab" :langkah="h.langkah" :sebab="sebab" />
 
       <template v-if="buruk">
-        <p v-for="p in penjelasan" :key="p.id">
-          <strong>{{ p.judul }}.</strong> {{ p.teks }}
-          <template v-if="terbuka && p.rincian"> {{ p.rincian }}</template>
-        </p>
-        <p v-if="!penjelasan.length" class="redup">
-          Tidak ada pola sederhana yang cocok di sini.
-          {{ terbuka ? 'Pelajari variasi terbaiknya:' : 'Coba cari sendiri, atau lihat langkah terbaiknya.' }}
-        </p>
         <div v-if="terbuka && variasi.length" class="jawaban">
           <p>Langkah terbaik: <strong>{{ variasi[0]!.san }}</strong></p>
+          <p v-for="r in rincian" :key="r">{{ r }}</p>
           <BarisVariasi :langkah="variasi" :aktif="s.pratinjau?.indeks ?? 0" @pilih="s.lihatVariasi(s.ply, $event)" />
         </div>
         <div v-if="milikku" class="aksi">
@@ -73,20 +77,34 @@ const variasi = computed(() => (buruk.value && terbuka.value ? s.variasiTerbaik(
 <style scoped>
 .kartu {
   display: grid;
-  gap: 0.55rem;
+  gap: 0.6rem;
   align-content: start;
 }
 header {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.5rem;
 }
 h2 {
-  font-size: 1.35rem;
+  font-size: 1.15rem;
 }
 .nama {
   font-weight: 600;
   color: var(--tinta-2);
+}
+.skor {
+  margin-left: auto;
+  font-weight: 700;
+}
+.fakta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2rem;
+  font-size: 0.92rem;
+}
+.fakta:empty {
+  display: none;
 }
 .jawaban {
   padding: 0.55rem 0.7rem;

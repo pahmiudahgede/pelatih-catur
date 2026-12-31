@@ -10,6 +10,7 @@ const BAWAAN = {
   engine: 'full' as PilihanEngine,
   tingkat: 'normal' as Tingkat,
   tema: 'sistem' as Tema,
+  suara: true,
 }
 
 export const usePengaturan = defineStore('pengaturan', () => {

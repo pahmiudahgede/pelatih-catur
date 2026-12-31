@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
+import AsistenBicara from '@/components/AsistenBicara.vue'
 import BarisVariasi from '@/components/BarisVariasi.vue'
 import BilahEval from '@/components/BilahEval.vue'
 import PapanCatur, { type Panah } from '@/components/PapanCatur.vue'
 import UraianHasil from '@/components/UraianHasil.vue'
 import { INFO_LABEL } from '@/lib/analisa/label'
+import { ucapkan } from '@/lib/asisten/bicara'
 import { NAMA_BUAH } from '@/lib/catur/papan'
 import { NAMA_WARNA, nomorLangkah, persen, tanggalRapi } from '@/lib/format'
 import { useLatihan } from '@/stores/latihan'
@@ -29,6 +31,8 @@ const papan = computed(() => {
       terakhir: m ? ([m.from, m.to] as [string, string]) : undefined,
       panah: berikut ? [{ dari: berikut.from, ke: berikut.to, jenis: 'terbaik' }] as Panah[] : [],
       sorot: [] as string[],
+      san: m?.san,
+      tanda: undefined,
     }
   }
   const l = s.dimainkan
@@ -37,6 +41,8 @@ const papan = computed(() => {
     terakhir: l ? ([l.dari, l.ke] as [string, string]) : q.langkahLawan,
     panah: (s.hasil?.penjelasan[0]?.panah ?? []).map(([dari, ke]): Panah => ({ dari, ke, jenis: 'ancaman' })),
     sorot: !l && s.petunjuk > 1 && terbaik.value ? [terbaik.value.from as string] : [],
+    san: l?.san,
+    tanda: l && s.hasil ? { petak: l.ke as string, label: s.hasil.label } : undefined,
   }
 })
 
@@ -90,6 +96,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
         :langkah-terakhir="papan.terakhir"
         :panah="papan.panah"
         :sorot="papan.sorot"
+        :san="papan.san"
+        :tanda="papan.tanda"
         :bisa-jalan="s.fase === 'menunggu' && s.langkahVariasi === null"
         @langkah="s.mainkan"
       />
@@ -103,12 +111,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
       </p>
 
       <template v-if="s.fase === 'hasil' && s.hasil">
-        <UraianHasil :hasil="s.hasil" :terbaik="terbaik" />
+        <UraianHasil :hasil="s.hasil" :terbaik="terbaik" :benih="s.soal.id" />
       </template>
       <template v-else>
         <h1>{{ NAMA_WARNA[s.soal.asli.warna] }} jalan. Cari langkah terkuat.</h1>
-        <p v-if="s.fase === 'menilai'"><strong>Menilai {{ s.dimainkan?.san }}…</strong></p>
-        <p v-else-if="!selesaiDijawab">Di posisi ini kamu pernah salah langkah. Sekarang coba temukan yang lebih baik.</p>
+        <AsistenBicara suasana="mikir">
+          <p v-if="s.fase === 'menilai' && s.dimainkan">{{ ucapkan('coba-menilai', { langkah: s.dimainkan.san }, s.soal.id) }}</p>
+          <p v-else>{{ ucapkan('coba-mulai', {}, s.soal.id) }}</p>
+        </AsistenBicara>
         <p v-if="s.petunjuk && terbaik && !s.jawabanDibuka" class="petunjuk">
           Petunjuk: gerakkan {{ NAMA_BUAH[terbaik.piece] }}<template v-if="s.petunjuk > 1"> yang ada di {{ terbaik.from }}</template>.
         </p>

@@ -8,7 +8,7 @@ defineProps<{ langkah: Langkah; sebab: SebabWaktu }>()
 
 <template>
   <p class="waktu angka">
-    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="11" r="7" /><path d="M10 7v4l2.500 1.500M8 2h4" /></svg>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="11" r="7" /><path d="M10 7v4l2.5 1.5M8 2h4" /></svg>
     <span v-if="sebab === 'terburu'">
       <strong>Terburu-buru.</strong> Kamu cuma berpikir {{ lamaRapi(langkah.pikir!) }}, padahal waktumu masih {{ jamRapi(langkah.sisa!) }}.
     </span>

@@ -31,6 +31,11 @@ Di daftar chess.com, centang partainya lalu klik **Analisa**. Antreannya berjala
 halaman lain tetap bisa dipakai asal tabnya tidak ditutup. Tiap partai disimpan begitu selesai. Partai yang
 belum sempat dikerjakan bisa dilanjutkan dengan tombol **Analisa … yang belum** di beranda.
 
+### Mengubah omongan asisten
+
+Semua kalimat asisten ada di `src/lib/asisten/kalimat.ts`. Tambah, hapus, atau ganti sesukamu, petunjuknya
+ada di awal file. `npm test` akan memberi tahu kalau ada {kurung kurawal} yang salah ketik.
+
 ### Mencoba langkah sendiri
 
 Gerakkan buah di posisi mana pun di halaman partai, untuk kedua warna. Engine menilai tiap langkahmu dan
@@ -55,6 +60,7 @@ src/lib/            logika murni, tanpa Vue, semuanya bisa diuji
   penjelasan/       aturan alasan kesalahan (aturan.ts), pola taktik (pola.ts), bahannya (konteks.ts)
   engine/           pembungkus Stockfish, pemilihan varian, analisa satu partai
   latihan/          kumpulan soal, urutannya, dan penilaian percobaan
+  asisten/          kalimat santai (kalimat.ts) dan kapan diucapkan (komentar.ts)
   sumber/           API chess.com
   simpan/           IndexedDB
 src/stores/         state (Pinia)
@@ -104,6 +110,12 @@ buah terjebak, penjaga disingkirkan, makan sambil mengancam, skak lalu makan, pi
 (termasuk baris belakang). Di 38 partai amatir yang dipakai menguji, sekitar separuh blunder mendapat alasan.
 Sisanya kebanyakan soal posisi atau tempo, jadi yang tampil hanya langkah terbaik dan variasinya.
 
+**Asisten.** Bukan AI: kejadian di papan dikenali dengan aturan kode, lalu dipilihkan satu kalimat. Pilihannya
+tidak acak, jadi langkah yang sama selalu dikomentari sama. Peluang yang kamu lewatkan hanya disebut petunjuknya,
+tanpa langkahnya. Maskotnya digambar sendiri (SVG di `AsistenBicara.vue`).
+
+**Suara.** Dibuat langsung dengan Web Audio (`lib/suara.ts`), jadi tidak ada file audio atau masalah lisensi.
+
 **Waktu berpikir.** Dihitung dari catatan jam `[%clk]` di PGN, jadi partai lama ikut terisi tanpa analisa
 ulang. Partai harian dan PGN tanpa jam dilewati. *Terburu-buru* dan *kepepet* dibandingkan dengan tempo
 biasamu di partai itu, bukan angka tetap. Ambangnya ada di `AMBANG_WAKTU` (`analisa/waktu.ts`).
@@ -121,7 +133,7 @@ tambahkan blok `if (versiLama < N)`. Jangan mengubah blok lama.
 ## Menambah fitur nanti
 
 - **Label Rumit (!?)**: tambah di `LABEL` (`tipe.ts`), `INFO_LABEL` dan `tentukanLabel` (`analisa/label.ts`),
-  serta warnanya di `dasar.css` dan `IkonLabel.vue`.
+  warnanya di `dasar.css`, gambarnya di `lib/ikon.ts`, dan kalimatnya di `asisten/kalimat.ts`.
 - **Pola penjelasan baru**: tambah satu detektor di `POLA` (`penjelasan/pola.ts`), lalu daftarkan di `ATURAN`.
 - **Ulangan berkala**: ganti `susunAntrean` (`latihan/soal.ts`). Waktu tiap percobaan sudah dicatat.
 - **Rapor banyak partai**: baca semua isi store `analisa` di IndexedDB, lalu panggil `susunLaporan`.

@@ -6,7 +6,10 @@ import type { Config } from '@lichess-org/chessground/config'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Dests, Key } from '@lichess-org/chessground/types'
 import { Chess } from 'chess.js'
-import type { Warna } from '@/lib/tipe'
+import { ikonPapan } from '@/lib/ikon'
+import { jenisSuara, putarSuara } from '@/lib/suara'
+import type { Label, Warna } from '@/lib/tipe'
+import { usePengaturan } from '@/stores/pengaturan'
 
 export interface Panah {
   dari: string
@@ -21,9 +24,14 @@ const props = defineProps<{
   panah?: Panah[]
   sorot?: string[]
   bisaJalan?: boolean
+  /** Notasi langkah yang baru saja tampil di papan, untuk suaranya. */
+  san?: string
+  /** Ikon penilaian di pojok petak. */
+  tanda?: { petak: string; label: Label }
 }>()
 const emit = defineEmits<{ langkah: [uci: string] }>()
 
+const atur = usePengaturan()
 const wadah = useTemplateRef('wadah')
 let papan: Api | null = null
 const promosi = ref<{ dari: string; ke: string } | null>(null)
@@ -55,9 +63,12 @@ const konfigurasi = computed<Config>(() => {
   }
 })
 
-const bentuk = computed<DrawShape[]>(() =>
-  (props.panah ?? []).map((p) => ({ orig: p.dari as Key, dest: p.ke as Key, brush: p.jenis })),
-)
+const bentuk = computed<DrawShape[]>(() => [
+  ...(props.panah ?? []).map((p) => ({ orig: p.dari as Key, dest: p.ke as Key, brush: p.jenis })),
+  ...(props.tanda
+    ? [{ orig: props.tanda.petak as Key, customSvg: { html: ikonPapan(props.tanda.label) } }]
+    : []),
+])
 
 onMounted(() => {
   papan = Chessground(wadah.value!, {
@@ -92,6 +103,12 @@ watch(kunci, () => {
   promosi.value = null
   papan?.set(konfigurasi.value)
 })
+watch(
+  () => props.fen,
+  () => {
+    if (atur.suara && props.san) putarSuara(jenisSuara(props.san))
+  },
+)
 watch(bentuk, (b) => papan?.setAutoShapes(b))
 
 function setelahJalan(dari: Key, ke: Key) {
@@ -182,6 +199,16 @@ cg-board square.oc.move-dest {
 }
 cg-board square.move-dest:hover {
   background: rgb(53 70 184 / 0.4);
+}
+/* Ikon muncul setelah bidaknya sampai, bukan mendahului. */
+.ikon-papan {
+  transform-origin: 87px 13px;
+  animation: ikon-muncul 0.22s 0.12s ease-out backwards;
+}
+@keyframes ikon-muncul {
+  from {
+    transform: scale(0);
+  }
 }
 /* Koordinat di dalam papan supaya tidak memakan lebar layar HP. */
 .cg-wrap coords {

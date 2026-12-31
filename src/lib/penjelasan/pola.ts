@@ -9,13 +9,14 @@ import {
   untungLangkahMakan,
   untungMakanDi,
 } from '../catur/papan'
-import { besar, punya, untung } from './bantu'
+import { besar, milik as sebut, punya, untung } from './bantu'
 import type { AturanPenjelasan } from './konteks'
 
 /**
  * Pola taktik yang dicari di sebuah variasi engine. Satu detektor dipakai dua arah:
  * di balasan lawan (akibat) dan di variasi terbaik (peluang terlewat).
  */
+type Sebutan = (b: PieceSymbol) => string
 interface Temuan {
   /** Keuntungan bersih pihak yang menjalankan taktik. */
   untung: number
@@ -24,6 +25,8 @@ interface Temuan {
   /** Petunjuk tanpa menyebut langkahnya, untuk peluang terlewat. */
   petunjuk(milik: string): string
   rincian: string
+  /** Pengisi kalimat asisten. `korban` dan `sendiri` menyebut pemilik buahnya. */
+  isi(korban: Sebutan, sendiri: Sebutan): Record<string, string | number>
   sorot: Square[]
   panah: [Square, Square][]
 }
@@ -73,6 +76,15 @@ const terbuka: Pola = {
       petunjuk: (milik) =>
         `Ada serangan terbuka: satu buah pergi, dan ${buahDari} di belakangnya langsung menyerang ${buahSasaran} ${milik}.`,
       rincian: `${m.san} membuka serangan ${buahDari} ke ${sasaran}.`,
+      isi: (korban, sendiri) => ({
+        langkah: m.san,
+        pembuka: nama(m.piece),
+        dari: m.from,
+        penyerang: sendiri(sesudah.get(dari)!.type),
+        sasaran: korban(sesudah.get(sasaran)!.type),
+        petak: sasaran,
+        jatuh: `${korban(l.captured!)} di ${l.to}`,
+      }),
       sorot: [sasaran, l.to],
       panah: [
         [m.from, m.to],
@@ -103,6 +115,13 @@ const tusukSate: Pola = {
       petunjuk: (milik) =>
         `Ada dua buah ${milik} yang segaris: ${nama(p.depan.buah)} di depan dan ${nama(p.belakang.buah)} di belakangnya. Serang yang depan.`,
       rincian: `${m.san} menusuk ${nama(p.depan.buah)}, lalu ${l.san}.`,
+      isi: (korban) => ({
+        langkah: m.san,
+        depan: korban(p.depan.buah),
+        petak: p.depan.petak,
+        belakang: korban(p.belakang.buah),
+        petakBelakang: p.belakang.petak,
+      }),
       sorot: [p.depan.petak, p.belakang.petak],
       panah: [
         [m.from, m.to],
@@ -139,6 +158,7 @@ const terjebak: Pola = {
         `${besar(nama(x.type))} ${milik} di ${petak} terjebak. Setelah ${m.san}, semua petak tujuannya dikuasai ${si}, jadi tidak ada tempat lari.`,
       petunjuk: (milik) => `Ada ${nama(x.type)} ${milik} yang hampir tidak punya petak lari. Coba kurung.`,
       rincian: `${m.san} menyerang ${nama(x.type)} di ${petak} yang tidak bisa lari.`,
+      isi: (korban) => ({ langkah: m.san, buah: korban(x.type), petak }),
       sorot: [petak],
       panah: [
         [m.from, m.to],
@@ -167,6 +187,14 @@ const penjagaDisingkirkan: Pola = {
       petunjuk: (milik) =>
         `Ada ${nama(l.captured!)} ${milik} yang penjaganya cuma satu. Singkirkan penjaganya dulu.`,
       rincian: `${m.san} memakan penjaga, lalu ${l.san}.`,
+      isi: (korban) => ({
+        langkah: m.san,
+        lanjut: l.san,
+        buah: korban(l.captured!),
+        petak: l.to,
+        penjaga: nama(m.captured!),
+        petakPenjaga: m.to,
+      }),
       sorot: [m.to, l.to],
       panah: [
         [m.from, m.to],
@@ -193,6 +221,13 @@ const makanSambilMengancam: Pola = {
       petunjuk: (milik) =>
         `Ada ${nama(m.captured!)} ${milik} yang bisa dimakan sambil mengancam buah lain.`,
       rincian: `${m.san}, lalu ${l.san}.`,
+      isi: (korban) => ({
+        langkah: m.san,
+        buah: korban(m.captured!),
+        petak: m.to,
+        berikut: korban(l.captured!),
+        petakBerikut: l.to,
+      }),
       sorot: [m.to, l.to],
       panah: [
         [m.from, m.to],
@@ -220,6 +255,7 @@ const promosi: Pola = {
         `Pion ${si === 'kamu' ? 'kamu' : 'lawan'} di ${petak} tidak bisa lagi dihentikan dan akan promosi (${p.san}).`,
       petunjuk: () => 'Ada pion yang bisa dijalankan sampai promosi.',
       rincian: `Dimulai dengan ${v[0]!.san}, berakhir dengan ${p.san}.`,
+      isi: (_korban, sendiri) => ({ langkah: p.san, buah: sendiri('p'), petak }),
       sorot: [petak],
       panah: [[petak, p.to]],
     }
@@ -240,6 +276,7 @@ const skakLaluMakan: Pola = {
         `${besar(si)} skak dulu dengan ${m.san}. Skak wajib ditangani, jadi ${nama(l.captured!)} ${milik} di ${l.to} tidak sempat diselamatkan (${l.san}).`,
       petunjuk: (milik) => `Ada skak yang membuka jalan untuk memakan ${nama(l.captured!)} ${milik}.`,
       rincian: `${m.san}, lalu ${l.san}.`,
+      isi: (korban) => ({ langkah: m.san, lanjut: l.san, buah: korban(l.captured!), petak: l.to }),
       sorot: [l.to],
       panah: [
         [m.from, m.to],
@@ -250,6 +287,8 @@ const skakLaluMakan: Pola = {
 }
 
 export const POLA = { terbuka, tusukSate, terjebak, penjagaDisingkirkan, makanSambilMengancam, promosi, skakLaluMakan }
+
+const sebutan = (siapa: string): Sebutan => (b) => sebut(b, siapa === 'kamu')
 
 /** Pola di balasan lawan: akibat dari langkah yang dimainkan. */
 export function akibatDari(p: Pola): AturanPenjelasan {
@@ -262,6 +301,8 @@ export function akibatDari(p: Pola): AturanPenjelasan {
       if (!t) return null
       return {
         id: p.id,
+        kunci: p.id,
+        isi: { si: k.musuh, ...t.isi(sebutan(k.pelaku), sebutan(k.musuh)) },
         judul: p.kena,
         teks: t.cerita(k.musuh, punya(k.pelaku)),
         bobot: t.untung,
@@ -283,6 +324,8 @@ export function terlewatDari(p: Pola): AturanPenjelasan {
       if (!t) return null
       return {
         id: `${p.id}-terlewat`,
+        kunci: `${p.id}-terlewat`,
+        isi: t.isi(sebutan(k.musuh), sebutan(k.pelaku)),
         judul: p.terlewat,
         teks: t.petunjuk(punya(k.musuh)),
         rincian: t.rincian,

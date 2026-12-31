@@ -1,4 +1,4 @@
-import { Chess, type Move, type Square } from 'chess.js'
+import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
 import type { Warna } from '../tipe'
 import {
   NAMA_BUAH,
@@ -9,9 +9,14 @@ import {
   untungLangkahMakan,
   untungMakanDi,
 } from '../catur/papan'
-import { besar, daftar, matUntuk, punya, untung } from './bantu'
+import { besar, daftar, matUntuk, milik, punya, untung } from './bantu'
 import { sasaranGarpu, type AturanPenjelasan, type Konteks } from './konteks'
 import { akibatDari, matBarisBelakang, POLA, terlewatDari } from './pola'
+
+/** Buah pihak yang melangkah ("kudamu"/"kuda lawan"), dan buah lawannya untuk peluang terlewat. */
+const korban = (k: Konteks, b: PieceSymbol) => milik(b, k.pelaku === 'kamu')
+const sasaran = (k: Konteks, b: PieceSymbol, sendiri = false) =>
+  milik(b, (sendiri ? k.pelaku : k.musuh) === 'kamu')
 
 const matDibiarkan: AturanPenjelasan = {
   id: 'mat-dibiarkan',
@@ -25,6 +30,9 @@ const matDibiarkan: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: Infinity,
+      kunci: n === 1 ? 'mat-1' : 'mat-n',
+      isi: { si: k.musuh, langkah: m.san, n },
+      tambahan: belakang ? [{ kunci: 'baris-belakang', isi: { raja: korban(k, 'k') } }] : [],
       judul: belakang ? 'Mat baris belakang' : 'Ancaman mat terbuka',
       teks:
         (n === 1
@@ -48,6 +56,8 @@ const matTerlewat: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: Infinity,
+      kunci: 'mat-terlewat',
+      isi: { n },
       judul: 'Mat terlewat',
       teks:
         `Di posisi ini ada mat dalam ${n} langkah, tapi ${k.pelaku} memilih langkah lain.` +
@@ -73,6 +83,14 @@ const pinDitinggalkan: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: untung(m),
+      kunci: 'pin-ditinggalkan',
+      isi: {
+        si: k.musuh,
+        langkah: m.san,
+        buah: korban(k, k.langkah.buah),
+        dari: k.langkah.dari,
+        belakang: korban(k, m.captured),
+      },
       judul: 'Meninggalkan pin',
       teks: `${besar(NAMA_BUAH[k.langkah.buah])} di ${k.langkah.dari} tadinya terpaku (pin): ia menutupi ${NAMA_BUAH[m.captured]} di belakangnya. Begitu pergi, ${k.musuh} bisa memakan ${NAMA_BUAH[m.captured]} itu dengan ${m.san}.`,
       sorot: [m.to],
@@ -99,6 +117,15 @@ const penjagaTerpaku: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: untung(m),
+      kunci: 'penjaga-terpaku',
+      isi: {
+        si: k.musuh,
+        langkah: m.san,
+        buah: korban(k, m.captured),
+        petak: m.to,
+        penjaga: NAMA_BUAH[buah.type],
+        petakPenjaga: pin.terpaku,
+      },
       judul: 'Penjaga terpaku (pin)',
       teks: `${besar(NAMA_BUAH[m.captured])} di ${m.to} kelihatannya dijaga ${NAMA_BUAH[buah.type]} di ${pin.terpaku}, tapi penjaga itu terpaku ke raja dan tidak boleh bergerak dari garisnya. ${besar(k.musuh)} bisa makan gratis dengan ${m.san}.`,
       sorot: [m.to, pin.terpaku],
@@ -126,6 +153,15 @@ const penjagaTerpakuRelatif: AturanPenjelasan = {
     return {
       id: this.id,
       bobot,
+      kunci: 'penjaga-terpaku-relatif',
+      isi: {
+        buah: korban(k, m.captured),
+        petak: m.to,
+        penjaga: NAMA_BUAH[balas.piece],
+        belakang: korban(k, lanjut.captured),
+        petakBelakang: lanjut.to,
+        urutan: `${m.san} ${balas.san} ${lanjut.san}`,
+      },
       judul: 'Penjaga terpaku (pin)',
       teks: `${besar(NAMA_BUAH[m.captured])} di ${m.to} kelihatannya dijaga ${NAMA_BUAH[balas.piece]} di ${balas.from}. Tapi kalau penjaga itu makan balik, ${NAMA_BUAH[lanjut.captured]} di belakangnya (${lanjut.to}) jatuh: ${m.san} ${balas.san} ${lanjut.san}.`,
       sorot: [m.to, lanjut.to],
@@ -137,27 +173,46 @@ const penjagaTerpakuRelatif: AturanPenjelasan = {
   },
 }
 
-/** Kenapa buah yang tidak ikut bergerak jadi bisa dimakan. Kosong kalau tidak ada sebab yang jelas. */
-function sebabTerbuka(k: Konteks, m: Move): string {
+/** Kenapa buah yang tidak ikut bergerak jadi bisa dimakan. null kalau tidak ada sebab yang jelas. */
+function sebabTerbuka(
+  k: Konteks,
+  m: Move,
+): { kunci: string; isi: Record<string, string>; teks: string } | null {
   const sebelum = new Chess(k.langkah.fenSebelum)
-  const nama = NAMA_BUAH[k.langkah.buah]
-  if (sebelum.attackers(m.to, k.warna).includes(k.langkah.dari)) {
-    return ` Tadinya dijaga ${nama} yang baru saja pindah dari ${k.langkah.dari}.`
+  const { dari, ke, buah } = k.langkah
+  const nama = NAMA_BUAH[buah]
+  if (sebelum.attackers(m.to, k.warna).includes(dari)) {
+    return {
+      kunci: 'sebab-penjaga-pergi',
+      isi: { penjaga: korban(k, buah), dari },
+      teks: `Tadinya dijaga ${nama} yang baru saja pindah dari ${dari}.`,
+    }
   }
-  const terhalang = sebelum
-    .attackers(m.to, k.warna)
-    .find((p) => diAntara(p, k.langkah.ke, m.to))
-  if (terhalang && terhalang !== k.langkah.dari) {
-    return ` Tadinya dijaga ${NAMA_BUAH[sebelum.get(terhalang)!.type]} di ${terhalang}, tapi ${nama} sekarang menghalanginya.`
+  const terhalang = sebelum.attackers(m.to, k.warna).find((p) => diAntara(p, ke, m.to))
+  if (terhalang) {
+    const penjaga = sebelum.get(terhalang)!.type
+    return {
+      kunci: 'sebab-terhalang',
+      isi: { penjaga: korban(k, penjaga), petakPenjaga: terhalang, penghalang: `${korban(k, buah)} di ${ke}` },
+      teks: `Tadinya dijaga ${NAMA_BUAH[penjaga]} di ${terhalang}, tapi ${nama} sekarang menghalanginya.`,
+    }
   }
-  if (diAntara(m.from, k.langkah.dari, m.to)) {
-    return ` Garis serangannya terbuka karena ${nama} pergi dari ${k.langkah.dari}.`
+  if (diAntara(m.from, dari, m.to)) {
+    return {
+      kunci: 'sebab-garis-terbuka',
+      isi: { penghalang: korban(k, buah), dari },
+      teks: `Garis serangannya terbuka karena ${nama} pergi dari ${dari}.`,
+    }
   }
   const giliranLawan = ubahGiliran(k.langkah.fenSebelum)
   if (giliranLawan && untungMakanDi(new Chess(giliranLawan, { skipValidation: true }), m.to) >= 1) {
-    return ' Ancaman ini sudah ada sebelum langkah tadi, tapi belum ditangani.'
+    return {
+      kunci: 'sebab-sudah-terancam',
+      isi: {},
+      teks: 'Ancaman ini sudah ada sebelum langkah tadi, tapi belum ditangani.',
+    }
   }
-  return ''
+  return null
 }
 
 const buahTakTerjaga: AturanPenjelasan = {
@@ -181,11 +236,21 @@ const buahTakTerjaga: AturanPenjelasan = {
       : NILAI[m.piece] < NILAI[m.captured]
         ? `memang dijaga, tapi penyerangnya cuma ${NAMA_BUAH[m.piece]} yang nilainya lebih kecil`
         : 'penjaganya kalah jumlah'
+    const sebab = baruPindah ? null : sebabTerbuka(k, m)
     return {
       id: this.id,
       bobot: rugi,
+      kunci: !dijaga ? 'buah-bebas' : NILAI[m.piece] < NILAI[m.captured] ? 'buah-murah' : 'buah-kurang',
+      isi: {
+        si: k.musuh,
+        langkah: m.san,
+        buah: korban(k, m.captured),
+        petak: m.to,
+        penyerang: NAMA_BUAH[m.piece],
+      },
+      tambahan: sebab ? [sebab] : [],
       judul: dijaga ? 'Buah kurang terjaga' : 'Buah tidak terjaga',
-      teks: `${subjek} ${alasan}, jadi ${k.musuh} bisa memakannya dengan ${m.san}.${baruPindah ? '' : sebabTerbuka(k, m)}`,
+      teks: `${subjek} ${alasan}, jadi ${k.musuh} bisa memakannya dengan ${m.san}.${sebab ? ` ${sebab.teks}` : ''}`,
       sorot: [m.to],
       panah: [[m.from, m.to]],
     }
@@ -220,6 +285,12 @@ const garpuLawan: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: g.untung,
+      kunci: 'garpu-lawan',
+      isi: {
+        langkah: g.m.san,
+        penyerang: NAMA_BUAH[g.m.promotion ?? g.m.piece],
+        sasaran: daftar(g.sasaran.map((x) => `${korban(k, x.buah)} di ${x.petak}`)),
+      },
       judul: 'Kena garpu',
       teks: `${besar(k.musuh)} punya ${g.m.san}: satu ${NAMA_BUAH[g.m.promotion ?? g.m.piece]} menyerang ${sebutSasaran(g.sasaran)} sekaligus. Tidak semuanya bisa diselamatkan.`,
       sorot: g.sasaran.map((s) => s.petak),
@@ -238,6 +309,8 @@ const garpuTerlewat: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: g.untung,
+      kunci: 'garpu-terlewat',
+      isi: { penyerang: sasaran(k, g.m.piece, true) },
       judul: 'Garpu terlewat',
       teks: `Ada garpu yang terlewat: satu ${NAMA_BUAH[g.m.piece]} bisa menyerang beberapa buah sekaligus.`,
       rincian: `${g.m.san} menyerang ${sebutSasaran(g.sasaran)}.`,
@@ -265,6 +338,8 @@ function pinDalam(variasi: Move[], korban: Warna) {
     m,
     pin,
     untung: untung(dipakai) + (m.captured ? NILAI[m.captured] : 0),
+    depanBuah: papan.get(pin.terpaku)!.type,
+    belakangBuah: papan.get(pin.belakang)!.type,
     depan: NAMA_BUAH[papan.get(pin.terpaku)!.type],
     belakang: NAMA_BUAH[papan.get(pin.belakang)!.type],
   }
@@ -280,6 +355,14 @@ const pinLawan: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: p.untung,
+      kunci: 'pin-lawan',
+      isi: {
+        si: k.musuh,
+        langkah: p.m.san,
+        depan: korban(k, p.depanBuah),
+        petak: p.pin.terpaku,
+        belakang: korban(k, p.belakangBuah),
+      },
       judul: 'Kena pin',
       teks: `${besar(k.musuh)} punya ${p.m.san} yang memaku ${p.depan} di ${p.pin.terpaku}: kalau ${p.depan} itu pergi, ${p.belakang} di belakangnya terbuka. Buah yang terpaku lalu jadi sasaran.`,
       sorot: [p.pin.terpaku, p.pin.belakang],
@@ -301,6 +384,8 @@ const pinTerlewat: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: p.untung,
+      kunci: 'pin-terlewat',
+      isi: { depan: sasaran(k, p.depanBuah), belakang: sasaran(k, p.belakangBuah) },
       judul: 'Pin terlewat',
       teks: `Ada pin yang terlewat: ${p.depan} ${punya(k.musuh)} bisa dipaku di depan ${p.belakang}, lalu diserang.`,
       rincian: `${p.m.san} memaku ${p.depan} di ${p.pin.terpaku}.`,
@@ -319,6 +404,8 @@ const makanTerlewat: AturanPenjelasan = {
     return {
       id: this.id,
       bobot: untung(m),
+      kunci: dijaga ? 'makan-untung-terlewat' : 'makan-gratis-terlewat',
+      isi: { buah: sasaran(k, m.captured) },
       judul: dijaga ? 'Taktik terlewat' : 'Buah gratis terlewat',
       teks: dijaga
         ? `Ada ${NAMA_BUAH[m.captured]} ${punya(k.musuh)} yang bisa dimakan dengan untung, walaupun dijaga.`

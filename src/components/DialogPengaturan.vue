@@ -51,6 +51,11 @@ const TINGKAT = [
         </label>
       </fieldset>
 
+      <label class="centang">
+        <input v-model="atur.suara" type="checkbox" />
+        <span><strong>Suara langkah</strong><small class="redup">Bunyi saat bidak jalan, makan, skak, dan skakmat</small></span>
+      </label>
+
       <label class="kolom">
         <strong>Tampilan</strong>
         <select v-model="atur.tema" class="isian">
@@ -98,7 +103,8 @@ legend {
   font-weight: 700;
   margin-bottom: 0.4rem;
 }
-fieldset label {
+fieldset label,
+.centang {
   display: flex;
   gap: 0.6rem;
   align-items: baseline;

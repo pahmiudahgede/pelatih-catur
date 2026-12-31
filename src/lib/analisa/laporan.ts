@@ -18,6 +18,8 @@ export interface HasilLangkah {
   skorSesudah: Skor
   terbaik: { uci: string; san: string } | null
   pengorbanan?: Pengorbanan
+  /** Nama pembukaan yang baru tercapai di langkah ini. */
+  namaBuku?: string
 }
 
 export interface Laporan {
@@ -78,6 +80,7 @@ export function susunLaporan(partai: Partai, posisi: EvalPosisi[], buku: Buku): 
       skorSesudah: skor[i + 1]!,
       terbaik: terbaik ? { uci: terbaik.lan, san: terbaik.san } : null,
       ...(pengorbanan ? { pengorbanan } : {}),
+      ...(entri?.nama ? { namaBuku: entri.nama } : {}),
     }
   })
 

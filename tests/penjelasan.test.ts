@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { jelaskan } from '../src/lib/penjelasan'
+import { adaKalimat, isiKalimat } from '../src/lib/asisten/bicara'
+import { KALIMAT, type Kejadian } from '../src/lib/asisten/kalimat'
+import { jelaskan, type Penjelasan } from '../src/lib/penjelasan'
 import type { Skor, Warna } from '../src/lib/tipe'
 import { cp, evalDari, langkahDari, mat } from './bantu'
 
@@ -11,7 +13,22 @@ function uji(o: {
   kamu?: Warna
 }) {
   const l = langkahDari(o.fen, o.main)
-  return jelaskan(l, evalDari(o.fen, o.sebelum), evalDari(l.fenSesudah, o.sesudah), o.kamu ?? l.warna)
+  const hasil = jelaskan(l, evalDari(o.fen, o.sebelum), evalDari(l.fenSesudah, o.sesudah), o.kamu ?? l.warna)
+  for (const p of hasil) periksaKalimat(p)
+  return hasil
+}
+
+/** Setiap penjelasan harus punya versi santai yang lengkap, di semua variasinya. */
+function periksaKalimat(p: Penjelasan) {
+  for (const { kunci, isi } of [p, ...(p.tambahan ?? [])]) {
+    expect(adaKalimat(kunci), `kalimat "${kunci}" belum ada`).toBe(true)
+    for (const pola of KALIMAT[kunci as Kejadian]) {
+      const teks = isiKalimat(pola, isi)
+      expect(teks, `${kunci}: ada bagian yang tidak terisi`).not.toMatch(/[{}]|undefined/)
+      // Peluang terlewat tidak boleh membocorkan notasi langkahnya.
+      if (kunci.endsWith('-terlewat')) expect(teks).not.toMatch(/\b[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]\b/)
+    }
+  }
 }
 const id = (xs: { id: string }[]) => xs.map((x) => x.id)
 

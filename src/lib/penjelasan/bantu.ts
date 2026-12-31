@@ -1,5 +1,5 @@
-import { Chess, type Move } from 'chess.js'
-import { untungLangkahMakan } from '../catur/papan'
+import { Chess, type Move, type PieceSymbol } from 'chess.js'
+import { NAMA_BUAH, untungLangkahMakan } from '../catur/papan'
 import type { Skor, Warna } from '../tipe'
 
 /** Jumlah langkah menuju mat untuk `warna`, atau null. */
@@ -15,3 +15,5 @@ export const besar = (s: string) => s[0]!.toUpperCase() + s.slice(1)
 export const punya = (siapa: string) => (siapa === 'kamu' ? 'milikmu' : 'milik lawan')
 /** Keuntungan satu langkah makan, dihitung dari posisi sebelumnya. */
 export const untung = (m: Move) => untungLangkahMakan(new Chess(m.before), m)
+/** "kudamu" atau "kuda lawan". */
+export const milik = (b: PieceSymbol, punyamu: boolean) => `${NAMA_BUAH[b]}${punyamu ? 'mu' : ' lawan'}`
