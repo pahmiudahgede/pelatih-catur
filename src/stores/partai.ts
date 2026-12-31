@@ -1,12 +1,12 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type { Move } from 'chess.js'
 import { muatBuku } from '@/lib/analisa/buku'
 import { LABEL_BURUK } from '@/lib/analisa/label'
 import { pilihMomen, susunLaporan, type HasilLangkah, type Laporan } from '@/lib/analisa/laporan'
 import { pvKeLangkah } from '@/lib/catur/papan'
 import { bacaPgn } from '@/lib/catur/pgn'
-import { analisaPartai, VERSI_ANALISA } from '@/lib/engine/analisaPartai'
+import { VERSI_ANALISA } from '@/lib/engine/analisaPartai'
 import { Dibatalkan } from '@/lib/engine/mesin'
 import { langkahPengganti, nilaiPercobaan, type HasilCoba } from '@/lib/latihan/nilai'
 import { jelaskan, type Penjelasan } from '@/lib/penjelasan'
@@ -18,8 +18,8 @@ import {
   type PartaiTersimpan,
 } from '@/lib/simpan/db'
 import type { AnalisaMentah, Label, Langkah, Partai, Warna } from '@/lib/tipe'
+import { useAntrean } from './antrean'
 import { useMesin } from './mesin'
-import { usePengaturan } from './pengaturan'
 
 interface Coba {
   /** Langkah partai yang sedang dicari penggantinya. */
@@ -39,8 +39,8 @@ interface Pratinjau {
 }
 
 export const usePartai = defineStore('partai', () => {
-  const pengaturan = usePengaturan()
   const mesin = useMesin()
+  const antrean = useAntrean()
 
   const partai = shallowRef<Partai | null>(null)
   const tersimpan = shallowRef<PartaiTersimpan | null>(null)
@@ -58,9 +58,11 @@ export const usePartai = defineStore('partai', () => {
   const jawabanDibuka = ref(new Set<number>())
 
   let pembatal: AbortController | null = null
+  let lepasMesin: (() => void) | null = null
 
   async function buka(id: string) {
     keluar()
+    lepasMesin = mesin.pakai()
     status.value = 'memuat'
     const p = await ambilPartai(id)
     if (!p) {
@@ -73,7 +75,26 @@ export const usePartai = defineStore('partai', () => {
     orientasi.value = p.aku
     const lama = await ambilAnalisa(id)
     if (lama?.versi === VERSI_ANALISA) await pakaiAnalisa(lama)
-    else await analisa()
+    else if (antrean.statusButir(id) === 'berjalan') ikutiAntrean(id)
+    else {
+      antrean.keluarkan(id) // dikerjakan sekarang juga, tidak perlu menunggu giliran
+      await analisa()
+    }
+  }
+
+  /** Partai ini sedang dikerjakan antrean: tampilkan kemajuannya, lalu pakai hasilnya. */
+  function ikutiAntrean(id: string) {
+    status.value = 'menganalisa'
+    progres.value = antrean.progres
+    const henti = watch([() => antrean.statusButir(id), () => antrean.progres], async ([keadaan, p]) => {
+      if (partai.value?.id !== id) return henti()
+      if (keadaan === 'berjalan') return void (progres.value = p)
+      henti()
+      const hasil = await ambilAnalisa(id)
+      if (partai.value?.id !== id) return
+      if (hasil) await pakaiAnalisa(hasil)
+      else status.value = 'siap'
+    })
   }
 
   async function pakaiAnalisa(a: AnalisaMentah) {
@@ -98,7 +119,7 @@ export const usePartai = defineStore('partai', () => {
     progres.value = { selesai: 0, total: p.langkah.length + 1 }
     status.value = 'menyiapkan'
     try {
-      const hasil = await analisaPartai(p, pengaturan.tingkat, mesin.ambil(), {
+      const hasil = await mesin.analisa(p, {
         signal: kendali.signal,
         onProgres(x) {
           if (partai.value !== p) return
@@ -122,12 +143,16 @@ export const usePartai = defineStore('partai', () => {
     }
   }
 
-  const batal = () => pembatal?.abort()
+  function batal() {
+    if (pembatal) pembatal.abort()
+    else if (partai.value) antrean.keluarkan(partai.value.id)
+  }
 
   function keluar() {
     pembatal?.abort()
     pembatal = null
-    mesin.tutup()
+    lepasMesin?.()
+    lepasMesin = null
     partai.value = tersimpan.value = mentah.value = laporan.value = pratinjau.value = null
     coba.value = null
     ply.value = 0

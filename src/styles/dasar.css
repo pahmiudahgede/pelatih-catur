@@ -33,6 +33,8 @@
   --l-kesalahan: #b84e00;
   --l-blunder: #b3204f;
 
+  /* Tinggi kepala halaman. Bertambah saat bilah antrean tampil. */
+  --atas: 52px;
   --lengkung: 10px;
   --lengkung-kecil: 6px;
   font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
@@ -58,6 +60,12 @@
   --petak-gelap: #5d6f9b;
   --sisi-putih: #e3e8f3;
   --sisi-hitam: #0b101d;
+}
+
+@media (min-width: 900px) {
+  :root:has(.bilah-antrean) {
+    --atas: 104px;
+  }
 }
 
 *,

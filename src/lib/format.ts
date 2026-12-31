@@ -17,3 +17,12 @@ export const persen = (x: number) => `${Math.round(x)}%`
 export const akurasiRapi = (x: number | null | undefined) =>
   x === null || x === undefined ? '–' : x.toFixed(1)
 export const NAMA_WARNA: Record<Warna, string> = { w: 'Putih', b: 'Hitam' }
+
+/** Perkiraan waktu yang sengaja kasar: "kurang dari 1 menit", "sekitar 12 menit", "sekitar 1 jam 20 menit". */
+export function kiraWaktu(ms: number): string {
+  const menit = Math.ceil(ms / 60_000)
+  if (menit <= 1) return 'kurang dari 1 menit'
+  if (menit < 60) return `sekitar ${menit} menit`
+  const bulat = Math.round(menit / 10) * 10
+  return `sekitar ${Math.floor(bulat / 60)} jam${bulat % 60 ? ` ${bulat % 60} menit` : ''}`
+}

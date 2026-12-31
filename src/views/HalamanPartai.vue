@@ -375,13 +375,13 @@ dd { margin: 0; }
 @media (min-width: 900px) {
   .halaman {
     /* Papan dibatasi tinggi layar supaya papan, tombol, dan grafik terlihat tanpa menggulir. */
-    --papan: round(down, min(calc(100dvh - 52px - 262px), 56vw, 820px), 8px);
+    --papan: round(down, min(calc(100dvh - var(--atas) - 262px), 56vw, 820px), 8px);
     grid-template-columns: calc(var(--papan) + 32px) minmax(360px, 560px);
     justify-content: center;
     gap: 1.25rem;
   }
   .kanan {
-    height: calc(100dvh - 52px - 1rem);
+    height: calc(100dvh - var(--atas) - 1rem);
     position: sticky;
     top: 0.5rem;
   }

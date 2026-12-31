@@ -59,7 +59,10 @@ export class PengelolaMesin implements PenyediaMesin {
   }
 
   /** Engine yang sedang dipakai bermasalah: tutup dan pindah ke varian berikutnya. */
-  turunkan(): boolean {
+  turunkan(rusak?: Mesin): boolean {
+    // Dua analisa bisa memakai engine yang sama. Kalau yang satu sudah menggantinya,
+    // jangan sampai engine penggantinya ikut ditutup.
+    if (rusak && this.mesin !== rusak) return true
     this.tutup()
     return this.majuKeCadangan()
   }

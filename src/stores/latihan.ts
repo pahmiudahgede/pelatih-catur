@@ -42,8 +42,10 @@ export const useLatihan = defineStore('latihan', () => {
   })
 
   let muatan = 0
+  let lepasMesin: (() => void) | null = null
   async function muat() {
     const ini = ++muatan
+    lepasMesin ??= mesin.pakai()
     status.value = 'memuat'
     try {
       const [partai, analisa, riwayat] = await Promise.all([
@@ -152,7 +154,8 @@ export const useLatihan = defineStore('latihan', () => {
   }
   function keluar() {
     muatan++
-    mesin.tutup()
+    lepasMesin?.()
+    lepasMesin = null
     antrean.value = semua.value = []
   }
 

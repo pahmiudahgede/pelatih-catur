@@ -1,19 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { bacaPgn, pisahPgn } from '@/lib/catur/pgn'
 import { akurasiRapi, NAMA_WARNA, tanggalRapi } from '@/lib/format'
-import { daftarPartai, hapusPartai, simpanPartai, ambilPartai, type PartaiTersimpan } from '@/lib/simpan/db'
+import { ambilPartai, daftarPartai, hapusPartai, simpanPartaiBaru, type PartaiTersimpan } from '@/lib/simpan/db'
 import { ambilPartaiBulan, type PartaiChesscom } from '@/lib/sumber/chesscom'
 import type { Partai, Warna } from '@/lib/tipe'
+import { useAntrean } from '@/stores/antrean'
 import { usePengaturan } from '@/stores/pengaturan'
 
 const atur = usePengaturan()
 const router = useRouter()
+const antrean = useAntrean()
 
 const tersimpan = shallowRef<PartaiTersimpan[]>([])
 const muatTersimpan = async () => (tersimpan.value = await daftarPartai())
 onMounted(() => muatTersimpan().catch((e) => console.error(e)))
+watch(
+  () => antrean.jumlah.total * 1000 + antrean.jumlah.selesai,
+  () => muatTersimpan().catch((e) => console.error(e)),
+)
 
 const adaAnalisa = computed(() => tersimpan.value.some((p) => p.akurasiku !== undefined))
 
@@ -44,21 +50,37 @@ function kirimPgn() {
   }
 }
 
+/** Sisi yang dimainkan username-mu, atau null kalau namanya tidak ada di partai ini. */
+const sisiku = (p: Partai): Warna | null =>
+  samaNama(p.hitam) ? 'b' : samaNama(p.putih) ? 'w' : null
+
+async function antrekan(daftar: { partai: Partai; aku: Warna }[]): Promise<string> {
+  try {
+    await antrean.tambah(daftar)
+    return ''
+  } catch (e) {
+    console.error(e)
+    return 'Partai gagal disimpan di browser. Cek apakah penyimpanan situs diblokir (misalnya mode privat).'
+  }
+}
+
+/** Analisa semua partai dari PGN yang ditempel. Sisi yang tidak jelas dilewati, bukan ditebak. */
+async function antrekanPgn() {
+  const daftar = pilihan.value.flatMap((partai) => {
+    const aku = sisiPgn.value === 'otomatis' ? sisiku(partai) : sisiPgn.value
+    return aku ? [{ partai, aku }] : []
+  })
+  const dilewati = pilihan.value.length - daftar.length
+  galatPgn.value = await antrekan(daftar)
+  if (!galatPgn.value && dilewati) {
+    galatPgn.value = `${dilewati} partai dilewati karena username-mu tidak ada di sana. Isi username di Pengaturan, atau pilih sisimu di "Aku main".`
+  }
+}
+
 async function bukaPartai(p: Partai, sisi: 'otomatis' | Warna = 'otomatis') {
   try {
     const lama = await ambilPartai(p.id)
-    const aku = sisi !== 'otomatis' ? sisi : samaNama(p.hitam) ? 'b' : samaNama(p.putih) ? 'w' : (lama?.aku ?? 'w')
-    await simpanPartai({
-      ...lama,
-      id: p.id,
-      pgn: p.pgn,
-      putih: p.putih,
-      hitam: p.hitam,
-      hasil: p.hasil,
-      tanggal: p.tanggal,
-      aku,
-      disimpan: Date.now(),
-    })
+    await simpanPartaiBaru(p, sisi !== 'otomatis' ? sisi : (sisiku(p) ?? lama?.aku ?? 'w'))
     await router.push({ name: 'partai', params: { id: p.id } })
   } catch (e) {
     console.error(e)
@@ -80,6 +102,7 @@ async function ambilCc() {
   memuatCc.value = true
   galatCc.value = ''
   daftarCc.value = null
+  dipilih.value = new Set()
   batasTampil.value = 20
   try {
     daftarCc.value = await ambilPartaiBulan(atur.username, t, b)
@@ -104,6 +127,65 @@ const barisCc = computed(() =>
     }
   }),
 )
+// Partai chess.com dikenali dari tautannya, jadi tidak perlu membaca semua PGN.
+const analisaPerTautan = computed(
+  () =>
+    new Map(
+      tersimpan.value.map((p) => [p.pgn.match(/\[Link "([^"]+)"\]/)?.[1], p] as const),
+    ),
+)
+function keadaanCc(url: string): 'baru' | 'antre' | 'selesai' {
+  const p = analisaPerTautan.value.get(url)
+  if (!p) return 'baru'
+  return antrean.masihAntre(p.id) ? 'antre' : p.akurasiku !== undefined ? 'selesai' : 'baru'
+}
+
+const dipilih = ref(new Set<string>())
+const bisaDipilih = computed(() =>
+  (daftarCc.value ?? []).filter((g) => keadaanCc(g.url) === 'baru'),
+)
+const terpilih = computed(() => bisaDipilih.value.filter((g) => dipilih.value.has(g.url)))
+function pilihTerbaru(n: number) {
+  dipilih.value = new Set(bisaDipilih.value.slice(0, n).map((g) => g.url))
+}
+function gantiPilihan(url: string) {
+  const baru = new Set(dipilih.value)
+  if (!baru.delete(url)) baru.add(url)
+  dipilih.value = baru
+}
+
+const menyiapkan = ref(false)
+async function antrekanCc() {
+  menyiapkan.value = true
+  galatCc.value = ''
+  let rusak = 0
+  const daftar = terpilih.value.flatMap((g) => {
+    try {
+      return [{ partai: bacaPgn(g.pgn!), aku: (samaNama(g.black.username) ? 'b' : 'w') as Warna }]
+    } catch {
+      rusak++
+      return []
+    }
+  })
+  galatCc.value = await antrekan(daftar)
+  if (!galatCc.value && rusak) galatCc.value = `${rusak} partai dilewati karena datanya tidak bisa dibaca.`
+  dipilih.value = new Set()
+  menyiapkan.value = false
+}
+
+const belumDianalisa = computed(() =>
+  tersimpan.value.filter((p) => p.akurasiku === undefined && !antrean.masihAntre(p.id)),
+)
+function antrekanTersimpan() {
+  void antrekan(belumDianalisa.value.map((p) => ({ partai: bacaPgn(p.pgn), aku: p.aku })))
+}
+const TEKS_STATUS = { menunggu: 'Menunggu giliran', berjalan: 'Sedang dianalisa', gagal: 'Gagal dianalisa' } as const
+function keteranganTersimpan(p: PartaiTersimpan): string {
+  const s = antrean.statusButir(p.id)
+  if (s && s !== 'selesai') return TEKS_STATUS[s]
+  return p.akurasiku !== undefined ? `Akurasimu ${akurasiRapi(p.akurasiku)}` : 'Belum dianalisa'
+}
+
 function bukaCc(g: PartaiChesscom, aku: Warna) {
   galatCc.value = ''
   try {
@@ -115,6 +197,7 @@ function bukaCc(g: PartaiChesscom, aku: Warna) {
 
 async function hapus(p: PartaiTersimpan) {
   if (!confirm(`Hapus partai ${p.putih} vs ${p.hitam} beserta analisanya?`)) return
+  antrean.keluarkan(p.id)
   await hapusPartai(p.id)
   await muatTersimpan()
 }
@@ -138,8 +221,18 @@ async function hapus(p: PartaiTersimpan) {
         </form>
         <p v-if="galatCc" class="galat" role="alert">{{ galatCc }}</p>
         <p v-else-if="daftarCc && !daftarCc.length" class="redup">Tidak ada partai catur standar di bulan ini.</p>
+        <div v-if="bisaDipilih.length" class="pilih">
+          <button class="tombol" type="button" :disabled="!terpilih.length || menyiapkan" @click="antrekanCc">{{ terpilih.length ? `Analisa ${terpilih.length} partai` : 'Centang partai untuk dianalisa' }}</button>
+          <button v-if="terpilih.length" class="tombol polos" type="button" @click="dipilih = new Set()">Kosongkan</button>
+          <button v-else class="tombol polos" type="button" @click="pilihTerbaru(10)">Pilih {{ Math.min(10, bisaDipilih.length) }} terbaru</button>
+        </div>
         <ul v-if="barisCc.length" class="daftar gulir">
           <li v-for="b in barisCc" :key="b.g.url">
+            <label class="centang">
+              <input v-if="keadaanCc(b.g.url) === 'baru'" type="checkbox" :checked="dipilih.has(b.g.url)" :aria-label="`Pilih partai lawan ${b.lawan.username}, ${b.tanggal}`" @change="gantiPilihan(b.g.url)" />
+              <span v-else-if="keadaanCc(b.g.url) === 'selesai'" title="Sudah dianalisa" aria-label="Sudah dianalisa">✓</span>
+              <span v-else title="Dalam antrean" aria-label="Dalam antrean">…</span>
+            </label>
             <button type="button" class="baris" @click="bukaCc(b.g, b.aku)">
               <span class="hasil" :class="b.hasil">{{ b.hasil }}</span>
               <span class="utama-baris">lawan <strong>{{ b.lawan.username }}</strong> <span class="redup angka">{{ b.lawan.rating }}</span></span>
@@ -168,7 +261,8 @@ async function hapus(p: PartaiTersimpan) {
         </form>
         <p v-if="galatPgn" class="galat" role="alert">{{ galatPgn }}</p>
         <template v-if="pilihan.length">
-          <p>Ada {{ pilihan.length }} partai. Pilih salah satu:</p>
+          <p>Ada {{ pilihan.length }} partai. Pilih salah satu, atau analisa semuanya.</p>
+          <button class="tombol" type="button" @click="antrekanPgn">Analisa semua</button>
           <ul class="daftar gulir">
             <li v-for="p in pilihan" :key="p.id">
               <button type="button" class="baris" @click="bukaPartai(p, sisiPgn)">
@@ -185,14 +279,17 @@ async function hapus(p: PartaiTersimpan) {
     <section v-if="tersimpan.length" class="riwayat">
       <div class="judul-riwayat">
         <h2>Partai tersimpan</h2>
-        <RouterLink v-if="adaAnalisa" to="/latihan" class="tombol">Latihan dari kesalahanmu</RouterLink>
+        <div class="aksi-riwayat">
+          <button v-if="belumDianalisa.length" class="tombol" type="button" @click="antrekanTersimpan">Analisa {{ belumDianalisa.length }} yang belum</button>
+          <RouterLink v-if="adaAnalisa" to="/latihan" class="tombol">Latihan dari kesalahanmu</RouterLink>
+        </div>
       </div>
       <ul class="daftar">
         <li v-for="p in tersimpan" :key="p.id">
           <RouterLink class="baris" :to="{ name: 'partai', params: { id: p.id } }">
             <span class="hasil angka">{{ p.hasil }}</span>
             <span class="utama-baris"><strong>{{ p.putih }}</strong> vs <strong>{{ p.hitam }}</strong></span>
-            <span class="redup angka">{{ p.akurasiku !== undefined ? `Akurasimu ${akurasiRapi(p.akurasiku)}` : 'Belum dianalisa' }}</span>
+            <span class="redup angka">{{ keteranganTersimpan(p) }}</span>
           </RouterLink>
           <button class="tombol polos" type="button" :aria-label="`Hapus ${p.putih} vs ${p.hitam}`" @click="hapus(p)">Hapus</button>
         </li>
@@ -311,6 +408,26 @@ textarea {
 :root[data-tema='gelap'] .hasil.Menang { color: #6fd0de; }
 .riwayat {
   margin-top: 2rem;
+}
+.pilih,
+.aksi-riwayat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.centang {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 46px;
+  color: var(--tinta-2);
+  font-weight: 700;
+}
+.centang input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--pena);
+  cursor: pointer;
 }
 .judul-riwayat {
   display: flex;

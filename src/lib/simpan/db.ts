@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { AnalisaMentah, Warna } from '../tipe'
+import type { AnalisaMentah, Partai, Warna } from '../tipe'
 
 export interface PartaiTersimpan {
   id: string
@@ -61,6 +61,21 @@ const polos = <T>(x: T): T => JSON.parse(JSON.stringify(x))
 
 export async function simpanPartai(p: PartaiTersimpan) {
   await (await buka()).put('partai', polos(p))
+}
+/** Menyimpan partai baru, atau memperbarui yang sudah ada tanpa menghapus catatannya. */
+export async function simpanPartaiBaru(p: Partai, aku: Warna, waktu = Date.now()) {
+  const lama = await ambilPartai(p.id)
+  await simpanPartai({
+    ...lama,
+    id: p.id,
+    pgn: p.pgn,
+    putih: p.putih,
+    hitam: p.hitam,
+    hasil: p.hasil,
+    tanggal: p.tanggal,
+    aku,
+    disimpan: waktu,
+  })
 }
 export async function ambilPartai(id: string) {
   return (await buka()).get('partai', id)

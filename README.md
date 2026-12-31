@@ -25,6 +25,12 @@ Pertama kali: buka **Pengaturan**, isi username chess.com, lalu ambil partai per
 
 Tombol: `←` `→` satu langkah, `↑` `↓` ke awal/akhir, `F` balik papan.
 
+### Menganalisa banyak partai
+
+Di daftar chess.com, centang partainya lalu klik **Analisa**. Antreannya berjalan di belakang layar, jadi
+halaman lain tetap bisa dipakai asal tabnya tidak ditutup. Tiap partai disimpan begitu selesai. Partai yang
+belum sempat dikerjakan bisa dilanjutkan dengan tombol **Analisa … yang belum** di beranda.
+
 ### Latihan
 
 Menu **Latihan** mengubah Kesalahan dan Blunder dari partai yang sudah dianalisa menjadi soal di papan.
@@ -66,6 +72,10 @@ aman kalau posisinya diatur dari satu tempat. Dipakai `@lichess-org/chessground`
 - File engine dibaca dari `node_modules` saat dev dan disalin ke `dist/engine` saat build. Tidak ada CDN.
 - Batas per posisi: Cepat depth 12/0,5 dtk, Normal depth 16/1,5 dtk, Dalam depth 22/6 dtk.
 - Analisa berjalan dari posisi akhir ke awal supaya penilaiannya lebih konsisten.
+
+**Satu engine bersama.** Antrean, halaman partai, dan latihan memakai engine yang sama (`stores/mesin.ts`) dan
+bergantian per posisi, supaya laptop tidak memuat dua engine besar sekaligus. Engine ditutup saat pemakai
+terakhir selesai. Kalau engine rusak, analisa pertama yang tahu menggantinya dan yang lain ikut memakai gantinya.
 
 **Skor.** UCI memberi skor dari sudut pandang yang giliran jalan. Skor dibalik satu kali di
 `engine/uci.ts`, dan setelah itu semua skor dari sudut pandang Putih. Mat dan posisi akhir punya tipe

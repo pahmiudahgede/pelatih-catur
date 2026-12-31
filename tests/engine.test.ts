@@ -108,6 +108,33 @@ describe('mesin dan cadangan', () => {
     expect(hasil.varian).toBe('lite-single')
     expect(hasil.posisi).toHaveLength(3)
   })
+  it('dua analisa berbagi satu engine: saat rusak hanya diganti sekali', async () => {
+    const dibuat: string[] = []
+    const kelola = new PengelolaMesin('full', lingkungan, undefined, (v, t, s) => {
+      dibuat.push(v)
+      return Mesin.buat(v, t, s, () => pekerjaTiruan(v === 'full' ? { rusakSaat: 'go' } : {}).p)
+    })
+    const [a, b] = await Promise.all([
+      analisaPartai(bacaPgn('1. e4 e5 1-0'), 'cepat', kelola),
+      analisaPartai(bacaPgn('1. d4 d5 2. c4 1-0'), 'cepat', kelola),
+    ])
+    expect([a.posisi.length, b.posisi.length]).toEqual([3, 4])
+    expect(dibuat).toEqual(['full', 'lite-single'])
+  })
+  it('engine ditutup karena batal tidak dianggap rusak', async () => {
+    const pindah: string[] = []
+    const kelola = new PengelolaMesin('full', lingkungan, (v) => pindah.push(v), (v, t, s) =>
+      Mesin.buat(v, t, s, () => ({ ...pekerjaTiruan({ diam: true }).p })),
+    )
+    const kendali = new AbortController()
+    const janji = analisaPartai(bacaPgn('1. e4 e5 1-0'), 'cepat', kelola, { signal: kendali.signal })
+    setTimeout(() => {
+      kendali.abort()
+      kelola.tutup()
+    }, 20)
+    await expect(janji).rejects.toBeInstanceOf(Dibatalkan)
+    expect(pindah).toEqual([])
+  })
   it('batal mengirim stop, dan engine tetap bisa dipakai', async () => {
     const { p, pesan } = pekerjaTiruan({ diam: true })
     const m = await Mesin.buat('full', 6, undefined, () => p)

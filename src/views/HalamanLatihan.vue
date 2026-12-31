@@ -215,7 +215,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
 }
 @media (min-width: 900px) {
   .latihan {
-    --papan: round(down, min(calc(100dvh - 52px - 2rem), 56vw, 820px), 8px);
+    --papan: round(down, min(calc(100dvh - var(--atas) - 2rem), 56vw, 820px), 8px);
     grid-template-columns: calc(var(--papan) + 32px) minmax(340px, 480px);
     justify-content: center;
     align-items: start;

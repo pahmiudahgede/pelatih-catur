@@ -15,8 +15,11 @@ export interface Progres {
 /** Yang dibutuhkan dari pengelola engine: memberi mesin, dan menggantinya kalau rusak. */
 export interface PenyediaMesin {
   ambil(signal?: AbortSignal): Promise<Mesin>
-  /** Pindah ke varian cadangan. false kalau sudah tidak ada cadangan. */
-  turunkan(): boolean
+  /**
+   * Pindah ke varian cadangan. false kalau sudah tidak ada cadangan.
+   * `rusak` = engine yang gagal. Kalau pemakai lain sudah menggantinya, cukup coba lagi.
+   */
+  turunkan(rusak?: Mesin): boolean
 }
 
 /** Skor untuk posisi yang sudah berakhir di papan. Engine tidak perlu ditanya. */
@@ -68,13 +71,16 @@ export async function analisaPartai(
     const perintah = `fen ${partai.fenAwal}${i ? ` moves ${uci.slice(0, i).join(' ')}` : ''}`
     for (;;) {
       if (signal?.aborted) throw new Dibatalkan()
+      let mesin: Mesin | undefined
       try {
-        const mesin = await penyedia.ambil(signal)
+        mesin = await penyedia.ambil(signal)
         varian = mesin.varian
         posisi[i] = await nilaiPosisi(mesin, fen, tingkat, signal, perintah)
         break
       } catch (e) {
-        if (e instanceof Dibatalkan || !penyedia.turunkan()) throw e
+        // Engine yang ditutup karena dibatalkan bukan engine rusak.
+        if (signal?.aborted) throw new Dibatalkan()
+        if (e instanceof Dibatalkan || !penyedia.turunkan(mesin)) throw e
       }
     }
     onProgres?.({ selesai: total - i, total })

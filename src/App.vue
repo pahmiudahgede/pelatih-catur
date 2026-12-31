@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import BilahAntrean from '@/components/BilahAntrean.vue'
 import DialogPengaturan from '@/components/DialogPengaturan.vue'
 import { databaseTerhalang } from '@/lib/simpan/db'
 
@@ -22,6 +23,7 @@ window.addEventListener('database-terhalang', () => (terhalang.value = true))
   <p v-if="terhalang" class="terhalang" role="alert">
     Aplikasi ini terbuka di tab lain dengan versi lama. Tutup tab itu, lalu muat ulang halaman ini.
   </p>
+  <BilahAntrean />
   <RouterView />
   <DialogPengaturan v-model="pengaturanTerbuka" />
 </template>
