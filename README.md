@@ -31,6 +31,13 @@ Di daftar chess.com, centang partainya lalu klik **Analisa**. Antreannya berjala
 halaman lain tetap bisa dipakai asal tabnya tidak ditutup. Tiap partai disimpan begitu selesai. Partai yang
 belum sempat dikerjakan bisa dilanjutkan dengan tombol **Analisa … yang belum** di beranda.
 
+### Mencadangkan data
+
+Partai, analisa, dan riwayat latihan hanya tersimpan di browser. Lewat **Pengaturan**, semuanya bisa diunduh jadi
+satu file `.json` dan dimuat lagi, termasuk di browser atau perangkat lain. Memuat cadangan menggabungkan data:
+partai baru ditambahkan, analisa yang lebih baru dipakai, dan riwayat latihan disatukan. Tidak ada yang dihapus.
+File cadangan berisi username dan partaimu, jadi jangan diunggah ke repo publik (sudah diabaikan `.gitignore`).
+
 ### Mengubah omongan asisten
 
 Semua kalimat asisten ada di `src/lib/asisten/kalimat.ts`. Tambah, hapus, atau ganti sesukamu, petunjuknya

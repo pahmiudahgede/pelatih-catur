@@ -7,17 +7,19 @@ import { ambilPartai, daftarPartai, hapusPartai, simpanPartaiBaru, type PartaiTe
 import { ambilPartaiBulan, type PartaiChesscom } from '@/lib/sumber/chesscom'
 import type { Partai, Warna } from '@/lib/tipe'
 import { useAntrean } from '@/stores/antrean'
+import { useCadangan } from '@/stores/cadangan'
 import { usePengaturan } from '@/stores/pengaturan'
 
 const atur = usePengaturan()
 const router = useRouter()
 const antrean = useAntrean()
+const cadangan = useCadangan()
 
 const tersimpan = shallowRef<PartaiTersimpan[]>([])
 const muatTersimpan = async () => (tersimpan.value = await daftarPartai())
 onMounted(() => muatTersimpan().catch((e) => console.error(e)))
 watch(
-  () => antrean.jumlah.total * 1000 + antrean.jumlah.selesai,
+  [() => antrean.jumlah.total, () => antrean.jumlah.selesai, () => cadangan.versiData],
   () => muatTersimpan().catch((e) => console.error(e)),
 )
 

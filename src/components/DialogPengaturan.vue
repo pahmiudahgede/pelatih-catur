@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
 import { bacaLingkungan, jumlahThread, NAMA_VARIAN, urutanVarian } from '@/lib/engine/varian'
+import { useCadangan } from '@/stores/cadangan'
 import { usePengaturan } from '@/stores/pengaturan'
 
 const terbuka = defineModel<boolean>({ required: true })
@@ -8,7 +9,22 @@ const atur = usePengaturan()
 const dialog = useTemplateRef('dialog')
 const lingkungan = bacaLingkungan()
 
-watch(terbuka, (b) => (b ? dialog.value?.showModal() : dialog.value?.close()))
+const c = useCadangan()
+const pilihBerkas = useTemplateRef('pilihBerkas')
+
+watch(terbuka, (b) => {
+  if (!b) return dialog.value?.close()
+  c.bersihkanPesan()
+  void c.muatInfo()
+  dialog.value?.showModal()
+})
+
+function muatBerkas(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) void c.muat(file)
+  input.value = '' // supaya file yang sama bisa dipilih lagi
+}
 
 const dipakai = computed(() => urutanVarian(atur.engine, lingkungan)[0]!)
 const info = computed(() => {
@@ -65,6 +81,23 @@ const TINGKAT = [
         </select>
       </label>
 
+      <section class="kolom">
+        <strong>Cadangan data</strong>
+        <small class="redup">
+          Partai, analisa, dan riwayat latihanmu hanya ada di browser ini.
+          {{ c.terakhir ? `Terakhir diunduh ${new Date(c.terakhir).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Belum pernah dicadangkan.' }}
+        </small>
+        <div class="aksi">
+          <button class="tombol" type="button" :disabled="c.sibuk" @click="c.unduh()">Unduh cadangan</button>
+          <button class="tombol" type="button" :disabled="c.sibuk" @click="pilihBerkas?.click()">Muat cadangan</button>
+          <input ref="pilihBerkas" type="file" accept=".json,application/json" hidden @change="muatBerkas" />
+        </div>
+        <small class="redup">Memuat cadangan hanya menambah data, tidak menghapus yang sudah ada.</small>
+        <p v-if="c.sibuk" class="info" role="status">Sebentar…</p>
+        <p v-else-if="c.pesan" class="info" role="status">{{ c.pesan }}</p>
+        <p v-else-if="c.galat" class="galat" role="alert">{{ c.galat }}</p>
+      </section>
+
       <button class="tombol utama" type="submit">Tutup</button>
     </form>
   </dialog>
@@ -113,6 +146,11 @@ fieldset label,
 small {
   display: block;
   font-size: 0.85rem;
+}
+.aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 .info {
   padding: 0.5rem 0.7rem;

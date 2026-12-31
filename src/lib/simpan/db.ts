@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { AnalisaMentah, Partai, Warna } from '../tipe'
+import type { IsiData } from './cadangan'
 
 export interface PartaiTersimpan {
   id: string
@@ -105,6 +106,26 @@ export async function catatLatihan(id: string, berhasil: boolean): Promise<Catat
   const baru = { id, riwayat: [...(lama?.riwayat ?? []), { waktu: Date.now(), berhasil }] }
   await Promise.all([tx.store.put(baru), tx.done])
   return baru
+}
+/** Seluruh data milikmu, untuk cadangan. Dibaca dalam satu transaksi supaya isinya konsisten. */
+export async function semuaData(): Promise<IsiData> {
+  const tx = (await buka()).transaction(['partai', 'analisa', 'latihan'])
+  const [partai, analisa, latihan] = await Promise.all([
+    tx.objectStore('partai').getAll(),
+    tx.objectStore('analisa').getAll(),
+    tx.objectStore('latihan').getAll(),
+  ])
+  return { partai, analisa, latihan }
+}
+/** Menulis semuanya sekaligus: berhasil semua, atau tidak ada yang berubah. */
+export async function tulisData({ partai, analisa, latihan }: IsiData) {
+  const tx = (await buka()).transaction(['partai', 'analisa', 'latihan'], 'readwrite')
+  await Promise.all([
+    ...partai.map((x) => tx.objectStore('partai').put(x)),
+    ...analisa.map((x) => tx.objectStore('analisa').put(x)),
+    ...latihan.map((x) => tx.objectStore('latihan').put(x)),
+    tx.done,
+  ])
 }
 export async function simpanPengaturan(kunci: string, nilai: unknown) {
   await (await buka()).put('pengaturan', polos(nilai), kunci)

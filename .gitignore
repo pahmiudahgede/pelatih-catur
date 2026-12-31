@@ -41,3 +41,5 @@ __screenshots__/
 # Lokal saja
 .scaffold-asli/
 Claude outputs/
+# Cadangan data pribadi, jangan sampai masuk repo publik
+pelatih-catur-*.json

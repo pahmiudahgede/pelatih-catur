@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import AsistenBicara from '@/components/AsistenBicara.vue'
 import BarisVariasi from '@/components/BarisVariasi.vue'
 import BilahEval from '@/components/BilahEval.vue'
@@ -9,12 +9,15 @@ import { INFO_LABEL } from '@/lib/analisa/label'
 import { ucapkan } from '@/lib/asisten/bicara'
 import { NAMA_BUAH } from '@/lib/catur/papan'
 import { NAMA_WARNA, nomorLangkah, persen, tanggalRapi } from '@/lib/format'
+import { useCadangan } from '@/stores/cadangan'
 import { useLatihan } from '@/stores/latihan'
 import { useMesin } from '@/stores/mesin'
 
 const s = useLatihan()
 const mesin = useMesin()
+const cadangan = useCadangan()
 onMounted(() => s.muat())
+watch(() => cadangan.versiData, () => s.muat())
 onBeforeUnmount(() => s.keluar())
 
 const terbaik = computed(() => s.variasi[0])
