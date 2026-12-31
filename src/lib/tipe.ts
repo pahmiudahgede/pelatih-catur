@@ -78,6 +78,7 @@ export interface AnalisaMentah {
 export const LABEL = [
   'brilian',
   'bagus',
+  'rumit',
   'terbaik',
   'sangatBaik',
   'baik',
@@ -86,5 +87,5 @@ export const LABEL = [
   'kesalahan',
   'blunder',
 ] as const
-// Label baru (misalnya "rumit") cukup ditambahkan di sini, di INFO_LABEL, dan di label.ts.
+// Label baru cukup ditambahkan di sini. TypeScript akan menunjukkan tempat lain yang perlu diisi.
 export type Label = (typeof LABEL)[number]

@@ -64,6 +64,7 @@ export function susunLaporan(partai: Partai, posisi: EvalPosisi[], buku: Buku): 
       langkah: l,
       sebelumnya: partai.langkah[i - 1],
       evalSebelum,
+      evalSesudah: posisi[i + 1]!,
       menangSesudah,
       hilang,
       diBuku: entri !== null,

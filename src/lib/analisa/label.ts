@@ -3,6 +3,7 @@ import type { EvalPosisi, Label, Langkah } from '../tipe'
 import { untungLangkahMakan } from '../catur/papan'
 import { menangUntuk } from './peluang'
 import { cariPengorbanan, type Pengorbanan } from './pengorbanan'
+import { bikinRumit } from './rumit'
 
 export interface InfoLabel {
   nama: string
@@ -13,6 +14,7 @@ export interface InfoLabel {
 export const INFO_LABEL: Record<Label, InfoLabel> = {
   brilian: { nama: 'Brilian', simbol: '!!', arti: 'Mengorbankan buah dan posisinya tetap baik' },
   bagus: { nama: 'Bagus', simbol: '!', arti: 'Satu-satunya langkah yang jauh lebih unggul' },
+  rumit: { nama: 'Rumit', simbol: '!?', arti: 'Aman, dan lawan hanya punya satu balasan bagus' },
   terbaik: { nama: 'Terbaik', simbol: '◎', arti: 'Sama dengan pilihan engine' },
   sangatBaik: { nama: 'Sangat Baik', simbol: '●', arti: 'Hampir sama kuat dengan yang terbaik' },
   baik: { nama: 'Baik', simbol: '○', arti: 'Wajar, ada yang sedikit lebih kuat' },
@@ -51,6 +53,7 @@ export interface MasukanLabel {
   langkah: Langkah
   sebelumnya?: Langkah
   evalSebelum: EvalPosisi
+  evalSesudah: EvalPosisi
   menangSesudah: number
   hilang: number
   diBuku: boolean
@@ -81,6 +84,9 @@ export function tentukanLabel(m: MasukanLabel): { label: Label; pengorbanan?: Pe
     !langkahMudah(m.langkah, m.sebelumnya)
   ) {
     return { label: 'bagus' }
+  }
+  if (m.hilang <= AMBANG.baik && bikinRumit(m.langkah, m.evalSesudah, m.menangSesudah)) {
+    return { label: 'rumit' }
   }
   return { label: dasar }
 }

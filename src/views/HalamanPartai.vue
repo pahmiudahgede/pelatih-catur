@@ -98,7 +98,13 @@ const papan = computed(() => {
   const l = p.langkah[s.ply - 1]
   const h = s.sekarang
   const alasan = h ? s.penjelasanUntuk(h).find((x) => x.panah) : undefined
-  const pv = s.mentah?.posisi[s.ply]?.variasi[0]?.pv[0]
+  // Panah tidak boleh membocorkan jawaban yang sedang disembunyikan: balasan untuk langkah rumit
+  // lawan, dan langkah terbaik tepat sebelum kesalahanmu.
+  const berikut = s.laporan?.hasil[s.ply]
+  const rahasia =
+    (h?.label === 'rumit' && h.langkah.warna !== s.aku) ||
+    (!!berikut && s.burukUntukku(berikut) && !s.jawabanDibuka.has(berikut.langkah.ply))
+  const pv = rahasia ? undefined : s.mentah?.posisi[s.ply]?.variasi[0]?.pv[0]
   const panah: Panah[] = !tampilPanah.value
     ? []
     : alasan

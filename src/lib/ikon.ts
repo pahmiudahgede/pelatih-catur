@@ -11,6 +11,7 @@ const KOTAK = 'M4 0H16a4 4 0 0 1 4 4V16a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 
 const GAMBAR: Record<Label, [bentuk: string, isi: string]> = {
   brilian: [BULAT, huruf('!!')],
   bagus: [BULAT, huruf('!')],
+  rumit: [BULAT, huruf('!?')],
   terbaik: [BULAT, `<circle cx="10" cy="10" r="5.5" ${garis}/><circle cx="10" cy="10" r="2" fill="#fff"/>`],
   sangatBaik: [BULAT, '<circle cx="10" cy="10" r="4" fill="#fff"/>'],
   baik: [BULAT, `<circle cx="10" cy="10" r="3.5" ${garis}/>`],

@@ -75,11 +75,17 @@ export function komentarLangkah(
     const isi = { buah: milik(h.pengorbanan.buah, sisi === 'aku'), petak: h.pengorbanan.petak }
     return { kalimat: [kata(`brilian-${sisi}`, isi)], suasana: 'senang' }
   }
-  const pembuka = kata(`${h.label as 'buku' | 'terbaik' | 'sangatBaik' | 'baik' | 'bagus'}-${sisi}`)
-  const tambahan = h.namaBuku ? kata('nama-pembukaan', { nama: h.namaBuku }) : rincianLangkah(l, sebelumnya, sisi, kata)
+  const pembuka = kata(`${h.label as 'buku' | 'terbaik' | 'sangatBaik' | 'baik' | 'bagus' | 'rumit'}-${sisi}`)
+  // Untuk langkah rumit, yang penting cuma satu hal: jawabannya cuma satu.
+  const tambahan = h.label === 'rumit' ? null : h.namaBuku ? kata('nama-pembukaan', { nama: h.namaBuku }) : rincianLangkah(l, sebelumnya, sisi, kata)
   return {
     kalimat: tambahan ? [pembuka, tambahan] : [pembuka],
-    suasana: sisi === 'aku' && (h.label === 'terbaik' || h.label === 'bagus') ? 'senang' : 'biasa',
+    suasana:
+      sisi === 'aku' && ['terbaik', 'bagus', 'rumit'].includes(h.label)
+        ? 'senang'
+        : h.label === 'rumit'
+          ? 'mikir'
+          : 'biasa',
   }
 }
 

@@ -55,6 +55,11 @@ export const KALIMAT = {
     'Keren, langkah lain jauh di bawah ini.',
     'Tajam! Kalau bukan ini, ceritanya bisa beda.',
   ],
+  'rumit-aku': [
+    'Licik nih! Balasan yang bagus buat lawan cuma satu.',
+    'Langkahmu aman, tapi lawan jadi pusing. Salah dikit, dia yang rugi.',
+    'Nah, ini bikin lawan gampang kepeleset. Jawabannya cuma satu.',
+  ],
   'brilian-aku': [
     'Gokil, {buah} di {petak} kamu korbanin dan posisinya tetap bagus!',
     'Berani banget ngorbanin {buah} di {petak}. Dan itu bener!',
@@ -92,6 +97,11 @@ export const KALIMAT = {
   'bagus-lawan': [
     'Lawan jeli. Cuma ini langkah yang kuat buat dia.',
     'Lawan nemu satu-satunya jalan yang bagus.',
+  ],
+  'rumit-lawan': [
+    'Hati-hati di sini. Balasan yang bagus cuma satu, coba cari dulu sebelum lanjut.',
+    'Lawan bikin posisinya rumit. Cuma ada satu jawaban yang pas, kira-kira apa?',
+    'Pelan-pelan di sini. Langkah lawan ini gampang bikin salah, yang bener cuma satu.',
   ],
   'brilian-lawan': [
     'Waduh, lawan berani ngorbanin {buah} di {petak}, dan itu bener.',

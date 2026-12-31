@@ -116,6 +116,11 @@ langkah, sedangkan di sini dipakai rumus per langkah apa adanya.
   kehilangan lebih dari 10% Win%, label aslinya yang tampil, supaya jebakan bernama tidak tersembunyi.
 - *Bagus*: langkah terbaik, minimal 10% lebih unggul dari pilihan kedua, dan bukan sekadar makan balik
   atau mengambil buah gratis.
+- *Rumit*: kehilangan paling banyak 5%, dan lawan hanya punya satu balasan bagus (pilihan keduanya minimal 15%
+  lebih buruk). Balasan yang gampang ditebak tidak dihitung: makan balik, mengambil buah gratis, atau keluar dari skak.
+  Di 62 partai uji muncul sekitar sekali tiap dua partai, dan lawan salah menjawab 43%, dibanding 13% di langkah
+  biasa. Ambangnya ada di `AMBANG_RUMIT` (`analisa/rumit.ts`). Kalau memenuhi beberapa syarat sekaligus, urutannya
+  Buku, Brilian, Bagus, baru Rumit.
 - *Brilian*: rugi minimal 2 poin materi secara sukarela, posisi setelahnya minimal 50%, dan pilihan
   kedua belum menang telak.
 
@@ -160,8 +165,8 @@ tambahkan blok `if (versiLama < N)`. Jangan mengubah blok lama.
 
 ## Menambah fitur nanti
 
-- **Label Rumit (!?)**: tambah di `LABEL` (`tipe.ts`), `INFO_LABEL` dan `tentukanLabel` (`analisa/label.ts`),
-  warnanya di `dasar.css`, gambarnya di `lib/ikon.ts`, dan kalimatnya di `asisten/kalimat.ts`.
+- **Label baru**: tambah di `LABEL` (`tipe.ts`), `INFO_LABEL` dan `tentukanLabel` (`analisa/label.ts`), gambarnya di
+  `lib/ikon.ts`, warnanya di `dasar.css`, dan kalimatnya di `asisten/kalimat.ts`.
 - **Pola penjelasan baru**: tambah satu detektor di `POLA` (`penjelasan/pola.ts`), daftarkan di `ATURAN`, lalu pilih
   jenisnya di `DARI_ATURAN` (`rapor/jenis.ts`). Test akan gagal kalau ada yang belum terdaftar.
 - **Ulangan berkala**: ganti `susunAntrean` (`latihan/soal.ts`). Waktu tiap percobaan sudah dicatat.

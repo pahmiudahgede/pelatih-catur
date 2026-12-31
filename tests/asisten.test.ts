@@ -58,6 +58,13 @@ describe('komentar langkah', () => {
     expect(salahSatu(t, 'terbaik-lawan')).toBe(true)
     expect(t).not.toContain('kudamu')
   })
+  it('langkah rumit lawan jadi peringatan, tanpa menyebut jawabannya', () => {
+    const l = langkahDari(langkahDari(AWAL, 'e4').fenSesudah, 'Nf6')
+    const { kalimat, suasana } = komentarLangkah(hasil('rumit', l), undefined, [], null, k)
+    expect(salahSatu(kalimat.join(' '), 'rumit-lawan')).toBe(true)
+    expect(suasana).toBe('mikir')
+    expect(salahSatu(bilang(hasil('rumit', langkahDari(AWAL, 'e4'))), 'rumit-aku')).toBe(true)
+  })
   it('skakmat mengalahkan komentar lain', () => {
     const l = langkahDari('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 'Qxf7#')
     expect(salahSatu(bilang(hasil('bagus', l)), 'skakmat-aku')).toBe(true)
