@@ -12,20 +12,25 @@ import { lawanDari } from '@/lib/catur/papan'
 import { NAMA_VARIAN } from '@/lib/engine/varian'
 import { akurasiRapi, tanggalRapi } from '@/lib/format'
 import type { Skor, Warna } from '@/lib/tipe'
+import { useMesin } from '@/stores/mesin'
 import { usePartai } from '@/stores/partai'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; ply?: number }>()
 const s = usePartai()
+const mesin = useMesin()
 const tab = ref<'momen' | 'langkah' | 'ringkasan'>('momen')
 const tampilPanah = ref(true)
 
 watch(
   () => props.id,
   (id) =>
-    s.buka(id).catch((e) => {
-      console.error(e)
-      s.galat = 'Partai ini gagal dibuka.'
-    }),
+    s
+      .buka(id)
+      .then(() => props.ply && s.lompat(props.ply))
+      .catch((e) => {
+        console.error(e)
+        s.galat = 'Partai ini gagal dibuka.'
+      }),
   { immediate: true },
 )
 onBeforeUnmount(() => s.keluar())
@@ -50,7 +55,7 @@ const papan = computed(() => {
   const c = s.coba
   if (c) {
     const asli = p.langkah[c.ply - 1]!
-    const l = c.hasil?.langkah
+    const l = c.dimainkan
     const terbaik = s.variasiTerbaik(c.ply)[0]
     return {
       fen: l?.fenSesudah ?? asli.fenSebelum,
@@ -156,7 +161,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
     </div>
 
     <div class="kanan">
-      <p v-if="s.kabar" class="kabar">{{ s.kabar }}</p>
+      <p v-if="mesin.kabar" class="kabar">{{ mesin.kabar }}</p>
       <p v-if="s.galat" class="galat">{{ s.galat }}</p>
 
       <section v-if="sibuk" class="proses">

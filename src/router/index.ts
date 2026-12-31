@@ -9,8 +9,10 @@ const router = createRouter({
       path: '/partai/:id',
       name: 'partai',
       component: () => import('@/views/HalamanPartai.vue'),
-      props: true,
+      // ?ply=51 membuka partai langsung di langkah itu (dipakai dari halaman Latihan).
+      props: (r) => ({ id: r.params.id, ply: Number(r.query.ply) || undefined }),
     },
+    { path: '/latihan', name: 'latihan', component: () => import('@/views/HalamanLatihan.vue') },
     { path: '/:lain(.*)*', redirect: '/' },
   ],
 })

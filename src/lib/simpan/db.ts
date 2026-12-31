@@ -15,20 +15,44 @@ export interface PartaiTersimpan {
   akurasiku?: number
 }
 
+/** Riwayat satu soal latihan. Kuncinya posisi, jadi kesalahan yang sama di partai lain tetap satu soal. */
+export interface CatatanLatihan {
+  id: string
+  /** Urut dari yang paling lama. Cukup untuk menghitung jadwal ulangan nanti. */
+  riwayat: { waktu: number; berhasil: boolean }[]
+}
+
 interface Skema extends DBSchema {
   partai: { key: string; value: PartaiTersimpan; indexes: { disimpan: number } }
   analisa: { key: string; value: AnalisaMentah }
   pengaturan: { key: string; value: unknown }
+  latihan: { key: string; value: CatatanLatihan }
 }
 
 let db: Promise<IDBPDatabase<Skema>> | null = null
+let terhalang = false
+/** Bisa sudah terjadi sebelum halamannya tampil, jadi perlu bisa ditanyakan juga. */
+export const databaseTerhalang = () => terhalang
+
 const buka = () =>
-  (db ??= openDB<Skema>('pelatih-catur', 1, {
-    // Fitur baru (puzzle, rapor) tinggal menambah store di versi berikutnya.
-    upgrade(d) {
-      d.createObjectStore('partai', { keyPath: 'id' }).createIndex('disimpan', 'disimpan')
-      d.createObjectStore('analisa', { keyPath: 'partaiId' })
-      d.createObjectStore('pengaturan')
+  (db ??= openDB<Skema>('pelatih-catur', 2, {
+    // Tiap versi hanya menambah store, jadi data lama tidak pernah disentuh.
+    upgrade(d, versiLama) {
+      if (versiLama < 1) {
+        d.createObjectStore('partai', { keyPath: 'id' }).createIndex('disimpan', 'disimpan')
+        d.createObjectStore('analisa', { keyPath: 'partaiId' })
+        d.createObjectStore('pengaturan')
+      }
+      if (versiLama < 2) d.createObjectStore('latihan', { keyPath: 'id' })
+    },
+    // Tab lain masih memakai versi lama, jadi pembaruan database menunggu tab itu ditutup.
+    blocked() {
+      terhalang = true
+      window.dispatchEvent(new Event('database-terhalang'))
+    },
+    blocking: (_lama, _baru, e) => {
+      ;(e.target as IDBDatabase).close()
+      db = null
     },
   }))
 
@@ -53,6 +77,19 @@ export async function simpanAnalisa(a: AnalisaMentah) {
 }
 export async function ambilAnalisa(id: string) {
   return (await buka()).get('analisa', id)
+}
+export async function semuaAnalisa() {
+  return (await buka()).getAll('analisa')
+}
+export async function semuaCatatanLatihan() {
+  return (await buka()).getAll('latihan')
+}
+export async function catatLatihan(id: string, berhasil: boolean): Promise<CatatanLatihan> {
+  const tx = (await buka()).transaction('latihan', 'readwrite')
+  const lama = await tx.store.get(id)
+  const baru = { id, riwayat: [...(lama?.riwayat ?? []), { waktu: Date.now(), berhasil }] }
+  await Promise.all([tx.store.put(baru), tx.done])
+  return baru
 }
 export async function simpanPengaturan(kunci: string, nilai: unknown) {
   await (await buka()).put('pengaturan', polos(nilai), kunci)

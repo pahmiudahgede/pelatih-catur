@@ -29,6 +29,16 @@ export interface Laporan {
   pembukaan?: { eco?: string; nama?: string }
 }
 
+/** Win% sebelum dan sesudah satu langkah, dari sudut pandang yang melangkah. */
+export function hitungHilang(l: Langkah, sebelum: EvalPosisi, sesudah: EvalPosisi) {
+  const terbaik = sebelum.variasi[0]!
+  const menangSebelum = menangUntuk(terbaik.skor, l.warna)
+  const menangSesudah = menangUntuk(sesudah.variasi[0]!.skor, l.warna)
+  // Kalau langkahnya sama dengan pilihan engine, selisih kecil hanyalah derau pencarian.
+  const hilang = l.uci === terbaik.pv[0] ? 0 : Math.max(0, menangSebelum - menangSesudah)
+  return { menangSebelum, menangSesudah, hilang }
+}
+
 export function susunLaporan(partai: Partai, posisi: EvalPosisi[], buku: Buku): Laporan {
   if (posisi.length !== partai.langkah.length + 1) {
     throw new Error('Jumlah posisi yang dianalisa tidak cocok dengan jumlah langkah.')
@@ -42,10 +52,7 @@ export function susunLaporan(partai: Partai, posisi: EvalPosisi[], buku: Buku): 
   const hasil = partai.langkah.map((l, i): HasilLangkah => {
     const evalSebelum = posisi[i]!
     const uciTerbaik = evalSebelum.variasi[0]!.pv[0]
-    const menangSebelum = menangUntuk(skor[i]!, l.warna)
-    const menangSesudah = menangUntuk(skor[i + 1]!, l.warna)
-    // Kalau langkahnya sama dengan pilihan engine, selisih kecil hanyalah derau pencarian.
-    const hilang = l.uci === uciTerbaik ? 0 : Math.max(0, menangSebelum - menangSesudah)
+    const { menangSebelum, menangSesudah, hilang } = hitungHilang(l, evalSebelum, posisi[i + 1]!)
 
     const entri = masihBuku ? buku.cari(l.fenSesudah) : null
     masihBuku = entri !== null

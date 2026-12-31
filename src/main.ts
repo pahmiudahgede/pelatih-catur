@@ -12,6 +12,6 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 
-usePengaturan()
-  .muat()
-  .finally(() => app.mount('#app'))
+// Database bisa tertahan tab lain. Jangan sampai halamannya ikut kosong menunggu.
+const batasTunggu = new Promise((r) => setTimeout(r, 1500))
+Promise.race([usePengaturan().muat(), batasTunggu]).finally(() => app.mount('#app'))

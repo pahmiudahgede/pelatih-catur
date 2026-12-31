@@ -25,6 +25,11 @@ Pertama kali: buka **Pengaturan**, isi username chess.com, lalu ambil partai per
 
 Tombol: `←` `→` satu langkah, `↑` `↓` ke awal/akhir, `F` balik papan.
 
+### Latihan
+
+Menu **Latihan** mengubah Kesalahan dan Blunder dari partai yang sudah dianalisa menjadi soal di papan.
+Soal dicatat *berhasil* kalau ketemu di percobaan pertama tanpa petunjuk. Selain itu dicatat *perlu diulang*.
+
 ### Membuka dari HP
 
 `npm run dev -- --host`, lalu buka alamat IP laptopmu dari HP. Lewat `http://192.168.x.x` browser tidak
@@ -38,6 +43,7 @@ src/lib/            logika murni, tanpa Vue, semuanya bisa diuji
   analisa/          Win%, akurasi, label, buku, pengorbanan, laporan
   penjelasan/       aturan alasan kesalahan (aturan.ts) dan bahannya (konteks.ts)
   engine/           pembungkus Stockfish, pemilihan varian, analisa satu partai
+  latihan/          kumpulan soal, urutannya, dan penilaian percobaan
   sumber/           API chess.com
   simpan/           IndexedDB
 src/stores/         state (Pinia)
@@ -85,12 +91,19 @@ langkah terbaik dan variasinya.
 **Data.** Yang disimpan adalah hasil mentah engine. Label dan alasan dihitung ulang saat partai dibuka,
 jadi aturan bisa diubah tanpa analisa ulang.
 
+**Latihan.** Soal tidak disimpan, tapi dihitung ulang dari hasil analisa. Yang disimpan hanya riwayat
+percobaannya, dengan posisi sebagai kunci, jadi kesalahan yang sama di beberapa partai tetap satu soal.
+Langkah yang kehilangan paling banyak 5% Win% dianggap berhasil, karena sering ada lebih dari satu langkah bagus.
+
+**Versi database.** Struktur IndexedDB ada di `simpan/db.ts`. Kalau menambah store, naikkan versinya dan
+tambahkan blok `if (versiLama < N)`. Jangan mengubah blok lama.
+
 ## Menambah fitur nanti
 
 - **Label Rumit (!?)**: tambah di `LABEL` (`tipe.ts`), `INFO_LABEL` dan `tentukanLabel` (`analisa/label.ts`),
   serta warnanya di `dasar.css` dan `IkonLabel.vue`.
 - **Pola penjelasan baru**: tambah satu objek di `ATURAN` (`penjelasan/aturan.ts`).
-- **Puzzle dari blunder**: `mulaiCoba` di `stores/partai.ts` sudah menjalankan satu soal dari satu langkah.
+- **Ulangan berkala**: ganti `susunAntrean` (`latihan/soal.ts`). Waktu tiap percobaan sudah dicatat.
 - **Rapor banyak partai**: baca semua isi store `analisa` di IndexedDB, lalu panggil `susunLaporan`.
 - **Pelatih AI**: `buatKonteks` (`penjelasan/konteks.ts`) sudah merangkum fakta tiap kesalahan.
 

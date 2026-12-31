@@ -15,6 +15,8 @@ const tersimpan = shallowRef<PartaiTersimpan[]>([])
 const muatTersimpan = async () => (tersimpan.value = await daftarPartai())
 onMounted(() => muatTersimpan().catch((e) => console.error(e)))
 
+const adaAnalisa = computed(() => tersimpan.value.some((p) => p.akurasiku !== undefined))
+
 const samaNama = (a: string) => !!atur.username && a.toLowerCase() === atur.username.toLowerCase()
 
 // ---------- Tempel PGN ----------
@@ -181,7 +183,10 @@ async function hapus(p: PartaiTersimpan) {
     </div>
 
     <section v-if="tersimpan.length" class="riwayat">
-      <h2>Partai tersimpan</h2>
+      <div class="judul-riwayat">
+        <h2>Partai tersimpan</h2>
+        <RouterLink v-if="adaAnalisa" to="/latihan" class="tombol">Latihan dari kesalahanmu</RouterLink>
+      </div>
       <ul class="daftar">
         <li v-for="p in tersimpan" :key="p.id">
           <RouterLink class="baris" :to="{ name: 'partai', params: { id: p.id } }">
@@ -307,7 +312,12 @@ textarea {
 .riwayat {
   margin-top: 2rem;
 }
-.riwayat h2 {
+.judul-riwayat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   margin-bottom: 0.6rem;
 }
 @media (max-width: 560px) {

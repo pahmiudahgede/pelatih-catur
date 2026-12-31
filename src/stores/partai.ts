@@ -1,16 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { Chess, type Move } from 'chess.js'
+import type { Move } from 'chess.js'
 import { muatBuku } from '@/lib/analisa/buku'
-import { labelDariHilang, AMBANG, LABEL_BURUK } from '@/lib/analisa/label'
+import { LABEL_BURUK } from '@/lib/analisa/label'
 import { pilihMomen, susunLaporan, type HasilLangkah, type Laporan } from '@/lib/analisa/laporan'
-import { menangUntuk } from '@/lib/analisa/peluang'
-import { jalan, pvKeLangkah } from '@/lib/catur/papan'
+import { pvKeLangkah } from '@/lib/catur/papan'
 import { bacaPgn } from '@/lib/catur/pgn'
-import { analisaPartai, nilaiPosisi, VERSI_ANALISA } from '@/lib/engine/analisaPartai'
+import { analisaPartai, VERSI_ANALISA } from '@/lib/engine/analisaPartai'
 import { Dibatalkan } from '@/lib/engine/mesin'
-import { PengelolaMesin } from '@/lib/engine/pengelola'
-import { NAMA_VARIAN } from '@/lib/engine/varian'
+import { langkahPengganti, nilaiPercobaan, type HasilCoba } from '@/lib/latihan/nilai'
 import { jelaskan, type Penjelasan } from '@/lib/penjelasan'
 import {
   ambilAnalisa,
@@ -19,24 +17,16 @@ import {
   simpanPartai,
   type PartaiTersimpan,
 } from '@/lib/simpan/db'
-import type { AnalisaMentah, Label, Langkah, Partai, VarianEngine, Warna } from '@/lib/tipe'
+import type { AnalisaMentah, Label, Langkah, Partai, Warna } from '@/lib/tipe'
+import { useMesin } from './mesin'
 import { usePengaturan } from './pengaturan'
-
-export interface HasilCoba {
-  langkah: Langkah
-  label: Label
-  hilang: number
-  putusan: 'tepat' | 'lumayan' | 'kurang'
-  /** Dibandingkan langkah yang dulu dimainkan. */
-  lebihBaik: boolean
-  penjelasan: Penjelasan[]
-}
 
 interface Coba {
   /** Langkah partai yang sedang dicari penggantinya. */
   ply: number
   fase: 'menunggu' | 'menilai' | 'hasil'
   petunjuk: 0 | 1 | 2
+  dimainkan: Langkah | null
   hasil: HasilCoba | null
   galat: string
 }
@@ -50,6 +40,7 @@ interface Pratinjau {
 
 export const usePartai = defineStore('partai', () => {
   const pengaturan = usePengaturan()
+  const mesin = useMesin()
 
   const partai = shallowRef<Partai | null>(null)
   const tersimpan = shallowRef<PartaiTersimpan | null>(null)
@@ -62,25 +53,11 @@ export const usePartai = defineStore('partai', () => {
   const status = ref<'memuat' | 'siap' | 'menyiapkan' | 'menganalisa' | 'selesai'>('memuat')
   const progres = ref({ selesai: 0, total: 1 })
   const galat = ref('')
-  const kabar = ref('')
   const coba = ref<Coba | null>(null)
   const pratinjau = shallowRef<Pratinjau | null>(null)
   const jawabanDibuka = ref(new Set<number>())
 
-  let pengelola: PengelolaMesin | null = null
-  let pengelolaUntuk = ''
   let pembatal: AbortController | null = null
-
-  function mesin(): PengelolaMesin {
-    if (!pengelola || pengelolaUntuk !== pengaturan.engine) {
-      pengelola?.tutup()
-      pengelolaUntuk = pengaturan.engine
-      pengelola = new PengelolaMesin(pengaturan.engine, undefined, (ke: VarianEngine) => {
-        kabar.value = `Engine pilihanmu tidak bisa jalan di perangkat ini, jadi pindah ke ${NAMA_VARIAN[ke]}.`
-      })
-    }
-    return pengelola
-  }
 
   async function buka(id: string) {
     keluar()
@@ -117,11 +94,11 @@ export const usePartai = defineStore('partai', () => {
     tutupCoba()
     pratinjau.value = null
     galat.value = ''
-    kabar.value = ''
+    mesin.kabar = ''
     progres.value = { selesai: 0, total: p.langkah.length + 1 }
     status.value = 'menyiapkan'
     try {
-      const hasil = await analisaPartai(p, pengaturan.tingkat, mesin(), {
+      const hasil = await analisaPartai(p, pengaturan.tingkat, mesin.ambil(), {
         signal: kendali.signal,
         onProgres(x) {
           if (partai.value !== p) return
@@ -150,12 +127,11 @@ export const usePartai = defineStore('partai', () => {
   function keluar() {
     pembatal?.abort()
     pembatal = null
-    pengelola?.tutup()
-    pengelola = null
+    mesin.tutup()
     partai.value = tersimpan.value = mentah.value = laporan.value = pratinjau.value = null
     coba.value = null
     ply.value = 0
-    galat.value = kabar.value = ''
+    galat.value = ''
     jawabanDibuka.value = new Set()
   }
 
@@ -242,7 +218,7 @@ export const usePartai = defineStore('partai', () => {
     pratinjau.value = null
     ply.value = n
     orientasi.value = partai.value!.langkah[n - 1]!.warna
-    coba.value = { ply: n, fase: 'menunggu', petunjuk: 0, hasil: null, galat: '' }
+    coba.value = { ply: n, fase: 'menunggu', petunjuk: 0, dimainkan: null, hasil: null, galat: '' }
   }
 
   function tutupCoba() {
@@ -254,65 +230,42 @@ export const usePartai = defineStore('partai', () => {
     const m = mentah.value
     const asli = partai.value?.langkah[(c?.ply ?? 0) - 1]
     if (!c || c.fase !== 'menunggu' || !m || !asli) return
-    const gerak = jalan(new Chess(asli.fenSebelum), uci)
-    if (!gerak) return
-
-    const langkah: Langkah = {
-      ply: c.ply,
-      warna: gerak.color,
-      san: gerak.san,
-      uci: gerak.lan,
-      dari: gerak.from,
-      ke: gerak.to,
-      buah: gerak.piece,
-      dimakan: gerak.captured,
-      fenSebelum: gerak.before,
-      fenSesudah: gerak.after,
-    }
-    const sebelum = m.posisi[c.ply - 1]!
-    const terbaik = sebelum.variasi[0]!
-    const menangSebelum = menangUntuk(terbaik.skor, langkah.warna)
-    const sesi: Coba = { ...c, fase: 'menilai', galat: '', hasil: { langkah } as HasilCoba }
+    const langkah = langkahPengganti(asli, uci)
+    if (!langkah) return
+    const sesi: Coba = { ...c, fase: 'menilai', dimainkan: langkah, hasil: null, galat: '' }
     coba.value = sesi
+    const masihSama = () =>
+      coba.value?.fase === 'menilai' &&
+      coba.value.ply === c.ply &&
+      coba.value.dimainkan?.uci === langkah.uci
     try {
-      let hilang = 0
-      let penjelasan: Penjelasan[] = []
-      if (langkah.uci !== terbaik.pv[0]) {
-        const sesudah =
-          langkah.uci === asli.uci
-            ? m.posisi[c.ply]!
-            : await nilaiPosisi(await mesin().ambil(), langkah.fenSesudah, m.tingkat)
-        hilang = Math.max(0, menangSebelum - menangUntuk(sesudah.variasi[0]!.skor, langkah.warna))
-        if (hilang > AMBANG.baik) penjelasan = jelaskan(langkah, sebelum, sesudah, aku.value)
-      }
-      const kini = coba.value
-      if (kini?.fase !== 'menilai' || kini.ply !== c.ply || kini.hasil?.langkah.uci !== langkah.uci) return
-      const hilangAsli = laporan.value!.hasil[c.ply - 1]!.hilang
-      const hasil: HasilCoba = {
+      const hasil = await nilaiPercobaan(
+        {
+          asli,
+          sebelum: m.posisi[c.ply - 1]!,
+          sesudahAsli: m.posisi[c.ply]!,
+          hilangAsli: laporan.value!.hasil[c.ply - 1]!.hilang,
+        },
         langkah,
-        label: labelDariHilang(hilang),
-        hilang,
-        putusan: hilang <= AMBANG.sangatBaik ? 'tepat' : hilang <= AMBANG.baik ? 'lumayan' : 'kurang',
-        lebihBaik: hilang < hilangAsli - 1,
-        penjelasan,
-      }
+        (fen) => mesin.nilai(fen, m.tingkat),
+      )
+      if (!masihSama()) return
       if (hasil.putusan === 'tepat') bukaJawaban(c.ply)
       coba.value = { ...sesi, fase: 'hasil', hasil }
     } catch (e) {
       console.error(e)
-      if (!coba.value) return
-      mesin().turunkan()
+      if (!masihSama()) return
       coba.value = {
         ...sesi,
         fase: 'menunggu',
-        hasil: null,
+        dimainkan: null,
         galat: 'Engine gagal menilai langkah ini. Coba mainkan sekali lagi.',
       }
     }
   }
 
   function ulangiCoba() {
-    if (coba.value) coba.value = { ...coba.value, fase: 'menunggu', hasil: null, galat: '' }
+    if (coba.value) coba.value = { ...coba.value, fase: 'menunggu', dimainkan: null, hasil: null, galat: '' }
   }
 
   function mintaPetunjuk() {
@@ -320,7 +273,7 @@ export const usePartai = defineStore('partai', () => {
   }
 
   return {
-    partai, mentah, laporan, aku, orientasi, ply, status, progres, galat, kabar,
+    partai, mentah, laporan, aku, orientasi, ply, status, progres, galat,
     coba, pratinjau, jawabanDibuka, sekarang, momen, plyMomen,
     buka, analisa, batal, keluar, gantiSisi,
     lompat, geser, lompatKeLabel,

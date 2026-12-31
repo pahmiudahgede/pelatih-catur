@@ -80,6 +80,26 @@ describe('mesin dan cadangan', () => {
     expect((await kelola.ambil()).varian).toBe('lite-single')
     expect(pindah).toEqual(['lite-single'])
   })
+  it('permintaan bersamaan hanya memuat engine sekali', async () => {
+    let dimuat = 0
+    const kelola = new PengelolaMesin('full', lingkungan, undefined, (v, t, s) =>
+      Mesin.buat(v, t, s, () => (dimuat++, pekerjaTiruan().p)),
+    )
+    const [a, b] = await Promise.all([kelola.ambil(), kelola.ambil()])
+    expect(a).toBe(b)
+    expect(dimuat).toBe(1)
+  })
+  it('ditutup saat masih memuat: tidak ada engine tertinggal, dan bisa dimuat lagi', async () => {
+    let ditutup = 0
+    const kelola = new PengelolaMesin('full', lingkungan, undefined, (v, t, s) =>
+      Mesin.buat(v, t, s, () => ({ ...pekerjaTiruan().p, postMessage() {}, terminate: () => void ditutup++ })),
+    )
+    const janji = kelola.ambil()
+    setTimeout(() => kelola.tutup(), 5)
+    await expect(janji).rejects.toBeInstanceOf(Dibatalkan)
+    expect(ditutup).toBe(1)
+    expect((kelola as unknown as { indeks: number }).indeks).toBe(0) // bukan kegagalan, jadi tidak turun varian
+  })
   it('engine mati di tengah analisa: lanjut dengan cadangan', async () => {
     const kelola = new PengelolaMesin('full', lingkungan, undefined, (v, t, s) =>
       Mesin.buat(v, t, s, () => pekerjaTiruan(v === 'full' ? { rusakSaat: 'go' } : {}).p),
