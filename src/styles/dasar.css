@@ -1,0 +1,167 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@lichess-org/chessground/assets/chessground.base.css';
+@import '@lichess-org/chessground/assets/chessground.cburnett.css';
+
+/* Konsep: lembar notasi yang dicoret stabilo. Kuning stabilo hanya untuk momen penting. */
+:root {
+  color-scheme: light;
+  --latar: #e9edf5;
+  --kertas: #ffffff;
+  --kertas-2: #f3f5fa;
+  --garis: #ccd4e3;
+  --tinta: #1a2340;
+  --tinta-2: #505c7a;
+  --pena: #3546b8;
+  --pena-teks: #ffffff;
+  --pena-lembut: #e2e6fa;
+  --stabilo: #ffe066;
+  --stabilo-tinta: #1a2340;
+  --bahaya: #b3204f;
+
+  --petak-terang: #dfe5f2;
+  --petak-gelap: #7f92bd;
+  --sisi-putih: #f7f8fc;
+  --sisi-hitam: #39445f;
+
+  --l-brilian: #7434d8;
+  --l-bagus: #2f56c6;
+  --l-terbaik: #17707f;
+  --l-sangatBaik: #3a7f8b;
+  --l-baik: #66738f;
+  --l-buku: #7d6a4f;
+  --l-tidakAkurat: #8f6a00;
+  --l-kesalahan: #b84e00;
+  --l-blunder: #b3204f;
+
+  --lengkung: 10px;
+  --lengkung-kecil: 6px;
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+:root[data-tema='gelap'] {
+  color-scheme: dark;
+  --latar: #131a2c;
+  --kertas: #1c253c;
+  --kertas-2: #243049;
+  --garis: #37445f;
+  --tinta: #e8ecf7;
+  --tinta-2: #a6b1ca;
+  --pena: #a3b1ff;
+  --pena-teks: #131a2c;
+  --pena-lembut: #2c385f;
+  --stabilo: #e8c440;
+  --bahaya: #ff8fb0;
+
+  --petak-terang: #b9c4dc;
+  --petak-gelap: #5d6f9b;
+  --sisi-putih: #e3e8f3;
+  --sisi-hitam: #0b101d;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--latar);
+  color: var(--tinta);
+  min-height: 100dvh;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--pena);
+  outline-offset: 2px;
+}
+a {
+  color: var(--pena);
+}
+
+.tombol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 42px;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--garis);
+  border-radius: var(--lengkung-kecil);
+  background: var(--kertas);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--tinta);
+}
+.tombol:hover:not(:disabled) {
+  border-color: var(--pena);
+}
+.tombol:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tombol.utama {
+  background: var(--pena);
+  border-color: var(--pena);
+  color: var(--pena-teks);
+}
+.tombol.polos {
+  background: none;
+  border-color: transparent;
+  color: var(--pena);
+  padding-inline: 0.5rem;
+}
+
+.isian {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--garis);
+  border-radius: var(--lengkung-kecil);
+  background: var(--kertas);
+}
+.redup {
+  color: var(--tinta-2);
+}
+.galat {
+  color: var(--bahaya);
+  font-weight: 600;
+}
+.angka {
+  font-variant-numeric: tabular-nums;
+}
+.khusus-pembaca {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

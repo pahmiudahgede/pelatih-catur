@@ -1,0 +1,101 @@
+# Pelatih Catur
+
+Aplikasi web pribadi untuk belajar dari partai catur yang sudah selesai. Aplikasi ini mencari
+momen terpentingmu, menjelaskan alasannya dengan bahasa pemula, lalu mengajakmu mencari langkah
+yang lebih baik. Semua analisa jalan di browser, tanpa backend.
+
+## Menjalankan
+
+Butuh Node.js 22.18+ atau 24.12+.
+
+```sh
+npm install      # sekali saja, mengunduh Stockfish sekitar 160 MB
+npm run dev      # buka http://localhost:5173
+```
+
+| Perintah | Gunanya |
+| --- | --- |
+| `npm run dev` | Mode pengembangan |
+| `npm run build` lalu `npm run preview` | Versi jadi, di http://localhost:4173 |
+| `npm test` | Unit test, termasuk satu partai sungguhan dengan Stockfish asli |
+| `npm run type-check` | Cek tipe TypeScript |
+| `npm run buku` | Memperbarui data pembukaan dari lichess-org/chess-openings |
+
+Pertama kali: buka **Pengaturan**, isi username chess.com, lalu ambil partai per bulan atau tempel PGN.
+
+Tombol: `←` `→` satu langkah, `↑` `↓` ke awal/akhir, `F` balik papan.
+
+### Membuka dari HP
+
+`npm run dev -- --host`, lalu buka alamat IP laptopmu dari HP. Lewat `http://192.168.x.x` browser tidak
+mengizinkan multi-thread (syaratnya localhost atau HTTPS), jadi engine otomatis memakai Lite satu thread.
+
+## Struktur
+
+```
+src/lib/            logika murni, tanpa Vue, semuanya bisa diuji
+  catur/            baca PGN, helper papan (tukar-menukar, pin)
+  analisa/          Win%, akurasi, label, buku, pengorbanan, laporan
+  penjelasan/       aturan alasan kesalahan (aturan.ts) dan bahannya (konteks.ts)
+  engine/           pembungkus Stockfish, pemilihan varian, analisa satu partai
+  sumber/           API chess.com
+  simpan/           IndexedDB
+src/stores/         state (Pinia)
+src/components/     tampilan
+tests/              unit test
+vite-plugin-engine.ts   menyajikan file Stockfish dari node_modules
+```
+
+## Keputusan penting
+
+**Papan: chessground langsung.** `vue3-chessboard` 1.3 menyimpan state catur sendiri dan memakai
+chessground 9. Aplikasi ini sering melompat antara posisi partai, variasi, dan mode coba, jadi lebih
+aman kalau posisinya diatur dari satu tempat. Dipakai `@lichess-org/chessground` 10, versi yang dirawat Lichess.
+
+**Engine.**
+- Bawaan: Stockfish 19 Full multi-thread. Thread = jumlah core dikurangi 1 (sampai 4 core) atau 2.
+- Otomatis pindah ke `lite-single` kalau isolasi tidak aktif, file gagal dimuat, atau engine mati di
+  tengah analisa. Analisanya dilanjutkan, bukan diulang.
+- Perangkat dengan memori di bawah 4 GB langsung memakai Lite.
+- File engine dibaca dari `node_modules` saat dev dan disalin ke `dist/engine` saat build. Tidak ada CDN.
+- Batas per posisi: Cepat depth 12/0,5 dtk, Normal depth 16/1,5 dtk, Dalam depth 22/6 dtk.
+- Analisa berjalan dari posisi akhir ke awal supaya penilaiannya lebih konsisten.
+
+**Skor.** UCI memberi skor dari sudut pandang yang giliran jalan. Skor dibalik satu kali di
+`engine/uci.ts`, dan setelah itu semua skor dari sudut pandang Putih. Mat dan posisi akhir punya tipe
+sendiri dan tidak lewat rumus centipawn (mat = 100% atau 0%).
+
+**Akurasi partai.** Mengikuti kode Lichess: rata-rata dari (1) rata-rata berbobot volatilitas dan
+(2) rata-rata harmonik. Test-nya memakai kasus uji Lichess. Bedanya, Lichess menambah bonus +1 per
+langkah, sedangkan di sini dipakai rumus per langkah apa adanya.
+
+**Label.** Semua ambang ada di `AMBANG` (`analisa/label.ts`).
+- *Buku*: posisi setelah langkah ada di dataset dan langkah sebelumnya juga masih buku. Kalau langkahnya
+  kehilangan lebih dari 10% Win%, label aslinya yang tampil, supaya jebakan bernama tidak tersembunyi.
+- *Bagus*: langkah terbaik, minimal 10% lebih unggul dari pilihan kedua, dan bukan sekadar makan balik
+  atau mengambil buah gratis.
+- *Brilian*: rugi minimal 2 poin materi secara sukarela, posisi setelahnya minimal 50%, dan pilihan
+  kedua belum menang telak.
+
+**Penjelasan.** Aturan kode, bukan AI. Sebuah alasan hanya muncul kalau terbukti di variasi engine dan
+sepadan dengan kerugiannya. Akibatnya, banyak kesalahan memang tidak diberi alasan: di 38 partai amatir
+yang dipakai menguji, kurang dari separuh blunder cocok dengan satu pola. Sisanya hanya menampilkan
+langkah terbaik dan variasinya.
+
+**Data.** Yang disimpan adalah hasil mentah engine. Label dan alasan dihitung ulang saat partai dibuka,
+jadi aturan bisa diubah tanpa analisa ulang.
+
+## Menambah fitur nanti
+
+- **Label Rumit (!?)**: tambah di `LABEL` (`tipe.ts`), `INFO_LABEL` dan `tentukanLabel` (`analisa/label.ts`),
+  serta warnanya di `dasar.css` dan `IkonLabel.vue`.
+- **Pola penjelasan baru**: tambah satu objek di `ATURAN` (`penjelasan/aturan.ts`).
+- **Puzzle dari blunder**: `mulaiCoba` di `stores/partai.ts` sudah menjalankan satu soal dari satu langkah.
+- **Rapor banyak partai**: baca semua isi store `analisa` di IndexedDB, lalu panggil `susunLaporan`.
+- **Pelatih AI**: `buatKonteks` (`penjelasan/konteks.ts`) sudah merangkum fakta tiap kesalahan.
+
+## Lisensi komponen
+
+Stockfish.js dan chessground berlisensi GPL-3.0. Tidak masalah untuk dipakai sendiri, tapi kalau
+aplikasinya dibagikan, kodenya juga harus dibuka dengan lisensi yang cocok. Gambar buah: Cburnett
+(bawaan chessground). Data pembukaan: lichess-org/chess-openings, CC0.
